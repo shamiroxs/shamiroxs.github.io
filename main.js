@@ -3,6 +3,7 @@ import { showLoadingScreen, updateLoadingProgress, hideLoadingScreen } from './l
 import { initScene } from './scene.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader'; 
+import { showWelcomeScreen } from './welcome.js';
 
 let progress;
 
@@ -84,4 +85,12 @@ async function initializeApp() {
     initScene(assets, chara);
 }
 
-initializeApp();
+async function startApp() {
+    // Show welcome page and wait for user click
+    await showWelcomeScreen();
+
+    // Start your existing loading screen and 3D application
+    await initializeApp();
+}
+
+startApp();
