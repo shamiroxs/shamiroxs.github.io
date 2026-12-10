@@ -613,6 +613,9 @@ export function showWelcomeScreen() {
                 lastTime = null;
             };
 
+            scrollEl._pauseAutoScroll = pause;
+            scrollEl._resumeAutoScroll = resume;
+
             scrollEl.addEventListener('pointerenter', pause);
             scrollEl.addEventListener('pointerleave', resume);
             scrollEl.addEventListener('touchstart', pause, { passive: true });
@@ -700,12 +703,18 @@ export function showWelcomeScreen() {
             baseCards.forEach((card) => scroll.appendChild(card));
         
             const nudgeScroll = (delta) => {
-                scroll.scrollTo({
-                    left: scroll.scrollLeft + delta,
+                scroll._pauseAutoScroll?.();
+            
+                scroll.scrollBy({
+                    left: delta,
                     behavior: 'smooth'
                 });
+            
+                setTimeout(() => {
+                    scroll._resumeAutoScroll?.();
+                }, 700);
             };
-        
+            
             prevBtn.addEventListener('click', () => nudgeScroll(-320));
             nextBtn.addEventListener('click', () => nudgeScroll(320));
         
