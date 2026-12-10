@@ -174,6 +174,7 @@ export function showWelcomeScreen() {
         ];
 
         const cleanupFns = [];
+        let isExiting = false;
 
         const style = document.createElement('style');
         style.textContent = `
@@ -268,13 +269,13 @@ export function showWelcomeScreen() {
                 overflow-x: auto;
                 overflow-y: hidden;
                 padding: 8px 2px 14px;
-                scrollbar-width: none; /* Firefox */
-                -ms-overflow-style: none; /* IE/Edge */
+                scrollbar-width: none;
+                -ms-overflow-style: none;
                 -webkit-overflow-scrolling: touch;
             }
 
             .portfolio-scroll::-webkit-scrollbar {
-                display: none; /* Chrome/Safari/Opera */
+                display: none;
             }
 
             .portfolio-card {
@@ -481,6 +482,17 @@ export function showWelcomeScreen() {
             </header>
         `;
 
+        async function exitToBalloon() {
+            if (isExiting) return;
+            isExiting = true;
+            cleanupFns.forEach((fn) => fn());
+            screen.style.opacity = '0';
+            await new Promise((r) => setTimeout(r, 650));
+            screen.remove();
+            style.remove();
+            resolve('balloon');
+        }
+
         function createCardElement(project, isCircle) {
             const card = document.createElement('a');
             card.className = `portfolio-card ${isCircle ? 'portfolio-card--circle' : 'portfolio-card--rect'}`;
@@ -499,7 +511,7 @@ export function showWelcomeScreen() {
                     class="portfolio-image"
                     src="${project.image}"
                     alt="${project.name}"
-                    loading="lazy"
+                    loading="eager"
                     onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: 'portfolio-no-image', textContent: '✉' }))"
                 >`
                 : `<div class="portfolio-no-image">✉</div>`;
@@ -519,39 +531,38 @@ export function showWelcomeScreen() {
             `;
 
             if (project.enter) {
-                card.addEventListener('click', async (event) => {
+                card.addEventListener('click', (event) => {
                     event.preventDefault();
-                    cleanupFns.forEach((fn) => fn());
-                    screen.style.opacity = '0';
-                    await new Promise((r) => setTimeout(r, 650));
-                    screen.remove();
-                    style.remove();
-                    resolve('balloon');
+                    exitToBalloon();
                 });
             }
 
             return card;
         }
 
-        function setupAnimatedScroll(scrollEl, direction = 1, speedPxPerSec = 28) {
+        function setupAnimatedScroll(scrollEl, baseCards, direction = 1, speedPxPerSec = 26) {
             const prefersReducedMotion =
                 window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-            // Duplicate items for seamless infinite scrolling when overflowing
-            const originals = Array.from(scrollEl.children);
-            if (originals.length > 1) {
-                originals.forEach((orig) => {
+            if (baseCards.length === 0) return;
+
+            // Ensure the track has enough repeated sets so halfWidth exceeds container width even on wide desktops
+            const minTargetWidth = Math.max(window.innerWidth * 2.4, 2400);
+            let safetyCounter = 0;
+
+            while (scrollEl.scrollWidth < minTargetWidth && safetyCounter < 12) {
+                baseCards.forEach((orig) => {
                     const clone = orig.cloneNode(true);
                     clone.setAttribute('aria-hidden', 'true');
-                    // Re-attach click handler if cloned card is the enter trigger
                     if (orig.getAttribute('aria-label') === "Enter Shamir's Balloon") {
                         clone.addEventListener('click', (e) => {
                             e.preventDefault();
-                            orig.click();
+                            exitToBalloon();
                         });
                     }
                     scrollEl.appendChild(clone);
                 });
+                safetyCounter += 1;
             }
 
             if (prefersReducedMotion) return;
@@ -559,9 +570,13 @@ export function showWelcomeScreen() {
             let isPaused = false;
             let rafId = null;
             let lastTime = null;
+            let exactScroll = scrollEl.scrollLeft;
 
-            const pause = () => { isPaused = true; };
+            const pause = () => {
+                isPaused = true;
+            };
             const resume = () => {
+                exactScroll = scrollEl.scrollLeft;
                 isPaused = false;
                 lastTime = null;
             };
@@ -569,24 +584,32 @@ export function showWelcomeScreen() {
             scrollEl.addEventListener('pointerenter', pause);
             scrollEl.addEventListener('pointerleave', resume);
             scrollEl.addEventListener('touchstart', pause, { passive: true });
-            scrollEl.addEventListener('touchend', () => setTimeout(resume, 1200), { passive: true });
+            scrollEl.addEventListener('touchend', () => setTimeout(resume, 1000), { passive: true });
             scrollEl.addEventListener('focusin', pause);
             scrollEl.addEventListener('focusout', resume);
 
             const step = (timestamp) => {
+                if (isExiting) return;
                 if (lastTime === null) lastTime = timestamp;
                 const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
                 lastTime = timestamp;
 
-                const halfWidth = scrollEl.scrollWidth / 2;
-                if (!isPaused && halfWidth > scrollEl.clientWidth + 8) {
-                    scrollEl.scrollLeft += direction * speedPxPerSec * dt;
-
-                    if (direction > 0 && scrollEl.scrollLeft >= halfWidth) {
-                        scrollEl.scrollLeft -= halfWidth;
-                    } else if (direction < 0 && scrollEl.scrollLeft <= 0) {
-                        scrollEl.scrollLeft += halfWidth;
+                const loopSpan = scrollEl.scrollWidth / 2;
+                if (!isPaused && loopSpan > 0) {
+                    // Sync if user manually scrolled/swiped
+                    if (Math.abs(scrollEl.scrollLeft - exactScroll) > 3) {
+                        exactScroll = scrollEl.scrollLeft;
                     }
+
+                    exactScroll += direction * speedPxPerSec * dt;
+
+                    if (direction > 0 && exactScroll >= loopSpan) {
+                        exactScroll -= loopSpan;
+                    } else if (direction < 0 && exactScroll <= 0) {
+                        exactScroll += loopSpan;
+                    }
+
+                    scrollEl.scrollLeft = exactScroll;
                 }
 
                 rafId = requestAnimationFrame(step);
@@ -622,17 +645,15 @@ export function showWelcomeScreen() {
             const scroll = document.createElement('div');
             scroll.className = 'portfolio-scroll';
 
-            section.items.forEach((project) => {
-                scroll.appendChild(createCardElement(project, isCircle));
-            });
+            const baseCards = section.items.map((project) => createCardElement(project, isCircle));
+            baseCards.forEach((card) => scroll.appendChild(card));
 
             sectionElement.appendChild(header);
             sectionElement.appendChild(scroll);
             container.appendChild(sectionElement);
 
-            // Alternate gentle scroll directions across rows for visual variety
             const dir = index % 2 === 0 ? 1 : -1;
-            setupAnimatedScroll(scroll, dir, 26);
+            setupAnimatedScroll(scroll, baseCards, dir, 26);
         });
 
         const footer = document.createElement('footer');
