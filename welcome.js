@@ -185,8 +185,8 @@ export function showWelcomeScreen() {
                 overflow-y: auto;
                 overflow-x: hidden;
                 background:
-                    radial-gradient(circle at 50% -10%, rgba(79, 125, 243, 0.26), transparent 52%),
-                    radial-gradient(circle at 85% 20%, rgba(124, 92, 255, 0.14), transparent 45%),
+                    radial-gradient(circle at 50% -10%, rgba(79, 125, 243, 0.24), transparent 52%),
+                    radial-gradient(circle at 85% 20%, rgba(124, 92, 255, 0.12), transparent 45%),
                     #070a11;
                 color: #f4f7ff;
                 font-family: 'Baloo 2', system-ui, -apple-system, sans-serif;
@@ -222,7 +222,6 @@ export function showWelcomeScreen() {
                 border-radius: 999px;
                 background: rgba(157, 187, 255, 0.08);
                 border: 1px solid rgba(157, 187, 255, 0.18);
-                box-shadow: 0 6px 20px rgba(79, 125, 243, 0.15);
             }
 
             .portfolio-heading {
@@ -252,14 +251,14 @@ export function showWelcomeScreen() {
                 align-items: center;
                 justify-content: space-between;
                 gap: 12px;
-                margin-bottom: 14px;
+                margin-bottom: 16px;
             }
-
+            
             .portfolio-nav-group {
                 display: inline-flex;
                 gap: 8px;
             }
-
+            
             .portfolio-nav-btn {
                 width: 32px;
                 height: 32px;
@@ -275,13 +274,13 @@ export function showWelcomeScreen() {
                 justify-content: center;
                 transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
             }
-
+            
             .portfolio-nav-btn:hover {
                 background: rgba(157, 187, 255, 0.16);
                 border-color: rgba(157, 187, 255, 0.6);
                 transform: translateY(-1px);
             }
-
+            
             .portfolio-nav-btn:active {
                 transform: scale(0.95);
             }
@@ -295,23 +294,13 @@ export function showWelcomeScreen() {
                 text-transform: uppercase;
             }
 
-            /* 3D curved scroll stage */
+            /* Animated scroll track with hidden scrollbar */
             .portfolio-scroll {
-                --curve-y: 0px;
-                --curve-z: 0px;
-                --curve-rot-y: 0deg;
-                --curve-scale: 1;
-                --hover-lift: 0px;
-
                 display: flex;
-                align-items: center;
                 gap: 18px;
                 overflow-x: auto;
-                overflow-y: visible;
-                padding: 28px 32px 34px;
-                perspective: 1150px;
-                perspective-origin: 50% 50%;
-                transform-style: preserve-3d;
+                overflow-y: hidden;
+                padding: 8px 2px 14px;
                 scrollbar-width: none;
                 -ms-overflow-style: none;
                 -webkit-overflow-scrolling: touch;
@@ -325,42 +314,29 @@ export function showWelcomeScreen() {
                 flex: 0 0 250px;
                 width: 250px;
                 border-radius: 18px;
-                background: linear-gradient(165deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.025));
-                border: 1px solid rgba(255, 255, 255, 0.14);
-                box-shadow:
-                    0 14px 30px rgba(0, 0, 0, 0.42),
-                    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+                background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.03));
+                border: 1px solid rgba(255, 255, 255, 0.1);
                 color: #ffffff;
                 text-decoration: none;
-                transform:
-                    translate3d(0, calc(var(--curve-y) + var(--hover-lift)), var(--curve-z))
-                    rotateY(var(--curve-rot-y))
-                    scale(var(--curve-scale));
-                transform-origin: center center;
-                will-change: transform;
-                transition:
-                    border-color 0.25s ease,
-                    background 0.25s ease,
-                    box-shadow 0.25s ease;
+                transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                            border-color 0.28s ease,
+                            background 0.28s ease,
+                            box-shadow 0.28s ease;
                 cursor: pointer;
                 display: flex;
                 flex-direction: column;
                 overflow: hidden;
-                backdrop-filter: blur(10px);
-                -webkit-backdrop-filter: blur(10px);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
             }
 
             .portfolio-card:hover,
             .portfolio-card:focus-visible {
-                --hover-lift: -10px;
-                border-color: rgba(145, 181, 255, 0.75);
-                background: linear-gradient(165deg, rgba(255, 255, 255, 0.16), rgba(124, 92, 255, 0.06));
-                box-shadow:
-                    0 24px 44px rgba(0, 0, 0, 0.55),
-                    0 0 24px rgba(114, 156, 255, 0.22),
-                    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+                transform: translateY(-6px);
+                border-color: rgba(145, 181, 255, 0.65);
+                background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.05));
+                box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
                 outline: none;
-                z-index: 3;
             }
 
             /* Rectangular media for Games & Web Applications */
@@ -392,8 +368,8 @@ export function showWelcomeScreen() {
                 border-radius: 50%;
                 overflow: hidden;
                 flex-shrink: 0;
-                border: 2px solid rgba(157, 187, 255, 0.42);
-                box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4);
+                border: 2px solid rgba(157, 187, 255, 0.35);
+                box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
                 background: #141c2c;
             }
 
@@ -490,8 +466,6 @@ export function showWelcomeScreen() {
 
                 .portfolio-scroll {
                     gap: 14px;
-                    padding: 22px 18px 28px;
-                    perspective: 900px;
                 }
 
                 .portfolio-card {
@@ -598,50 +572,13 @@ export function showWelcomeScreen() {
             return card;
         }
 
-        function updateCurve3D(scrollEl, curveSign = 1) {
-            const rect = scrollEl.getBoundingClientRect();
-            if (rect.width <= 0) return;
-
-            const containerCenter = rect.left + rect.width / 2;
-            const maxReach = Math.max(rect.width * 0.55, 360);
-            const isMobile = window.innerWidth <= 768;
-
-            const arcDropPx = isMobile ? 22 : 36;
-            const depthPullPx = isMobile ? 48 : 85;
-            const maxYawDeg = isMobile ? 11 : 18;
-
-            const cards = scrollEl.querySelectorAll('.portfolio-card');
-            cards.forEach((card) => {
-                const cRect = card.getBoundingClientRect();
-                const cardCenter = cRect.left + cRect.width / 2;
-
-                // Normalized offset from center: -1 (left edge) to +1 (right edge)
-                const rawNorm = (cardCenter - containerCenter) / maxReach;
-                const clampedNorm = Math.max(-1.25, Math.min(1.25, rawNorm));
-                const unitNorm = Math.max(-1, Math.min(1, rawNorm));
-                const absNorm = Math.min(1, Math.abs(rawNorm));
-
-                // Parabolic bow: center bows down (or up when curveSign = -1), edges curve gently
-                const bowFactor = 1 - Math.min(1, absNorm * absNorm);
-                const yOffset = curveSign * arcDropPx * (1 - bowFactor);
-                const zOffset = depthPullPx * bowFactor - depthPullPx * 0.45;
-                const rotY = -clampedNorm * maxYawDeg;
-                const scale = 0.93 + 0.07 * bowFactor;
-
-                card.style.setProperty('--curve-y', `${yOffset.toFixed(2)}px`);
-                card.style.setProperty('--curve-z', `${zOffset.toFixed(2)}px`);
-                card.style.setProperty('--curve-rot-y', `${rotY.toFixed(2)}deg`);
-                card.style.setProperty('--curve-scale', `${scale.toFixed(3)}`);
-                card.style.opacity = `${(0.72 + 0.28 * unitNorm ** 0 + 0.28 * bowFactor).toFixed(3)}`;
-            });
-        }
-
-        function setupAnimatedScroll(scrollEl, baseCards, direction = 1, curveSign = 1, speedPxPerSec = 26) {
+        function setupAnimatedScroll(scrollEl, baseCards, direction = 1, speedPxPerSec = 26) {
             const prefersReducedMotion =
                 window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
             if (baseCards.length === 0) return;
 
+            // Ensure the track has enough repeated sets so halfWidth exceeds container width even on wide desktops
             const minTargetWidth = Math.max(window.innerWidth * 2.4, 2400);
             let safetyCounter = 0;
 
@@ -660,8 +597,6 @@ export function showWelcomeScreen() {
                 safetyCounter += 1;
             }
 
-            updateCurve3D(scrollEl, curveSign);
-
             if (prefersReducedMotion) return;
 
             let isPaused = false;
@@ -678,10 +613,6 @@ export function showWelcomeScreen() {
                 lastTime = null;
             };
 
-            const onManualScroll = () => {
-                updateCurve3D(scrollEl, curveSign);
-            };
-
             scrollEl._pauseAutoScroll = pause;
             scrollEl._resumeAutoScroll = resume;
 
@@ -691,7 +622,6 @@ export function showWelcomeScreen() {
             scrollEl.addEventListener('touchend', () => setTimeout(resume, 1000), { passive: true });
             scrollEl.addEventListener('focusin', pause);
             scrollEl.addEventListener('focusout', resume);
-            scrollEl.addEventListener('scroll', onManualScroll, { passive: true });
 
             const step = (timestamp) => {
                 if (isExiting) return;
@@ -701,6 +631,7 @@ export function showWelcomeScreen() {
 
                 const loopSpan = scrollEl.scrollWidth / 2;
                 if (!isPaused && loopSpan > 0) {
+                    // Sync if user manually scrolled/swiped
                     if (Math.abs(scrollEl.scrollLeft - exactScroll) > 3) {
                         exactScroll = scrollEl.scrollLeft;
                     }
@@ -716,7 +647,6 @@ export function showWelcomeScreen() {
                     scrollEl.scrollLeft = exactScroll;
                 }
 
-                updateCurve3D(scrollEl, curveSign);
                 rafId = requestAnimationFrame(step);
             };
 
@@ -729,75 +659,72 @@ export function showWelcomeScreen() {
                 scrollEl.removeEventListener('touchstart', pause);
                 scrollEl.removeEventListener('focusin', pause);
                 scrollEl.removeEventListener('focusout', resume);
-                scrollEl.removeEventListener('scroll', onManualScroll);
             });
         }
 
         projects.forEach((section, index) => {
             const isCircle = section.category !== "Games & Web Applications";
-
+        
             const sectionElement = document.createElement('section');
             sectionElement.className = 'portfolio-section';
-
+        
             const header = document.createElement('div');
             header.className = 'portfolio-section-header';
-
+        
             const heading = document.createElement('h2');
             heading.className = 'portfolio-section-title';
             heading.textContent = section.category;
-
+        
             const navGroup = document.createElement('div');
             navGroup.className = 'portfolio-nav-group';
-
+        
             const prevBtn = document.createElement('button');
             prevBtn.type = 'button';
             prevBtn.className = 'portfolio-nav-btn';
             prevBtn.setAttribute('aria-label', `Scroll ${section.category} left`);
             prevBtn.textContent = '‹';
-
+        
             const nextBtn = document.createElement('button');
             nextBtn.type = 'button';
             nextBtn.className = 'portfolio-nav-btn';
             nextBtn.setAttribute('aria-label', `Scroll ${section.category} right`);
             nextBtn.textContent = '›';
-
+        
             navGroup.appendChild(prevBtn);
             navGroup.appendChild(nextBtn);
-
+        
             header.appendChild(heading);
             header.appendChild(navGroup);
-
+        
             const scroll = document.createElement('div');
             scroll.className = 'portfolio-scroll';
-
+        
             const baseCards = section.items.map((project) => createCardElement(project, isCircle));
             baseCards.forEach((card) => scroll.appendChild(card));
-
+        
             const nudgeScroll = (delta) => {
                 scroll._pauseAutoScroll?.();
-
+            
                 scroll.scrollBy({
                     left: delta,
                     behavior: 'smooth'
                 });
-
+            
                 setTimeout(() => {
                     scroll._resumeAutoScroll?.();
                 }, 700);
             };
-
+            
             prevBtn.addEventListener('click', () => nudgeScroll(-320));
             nextBtn.addEventListener('click', () => nudgeScroll(320));
-
+        
             sectionElement.appendChild(header);
             sectionElement.appendChild(scroll);
             container.appendChild(sectionElement);
-
+        
             const dir = index % 2 === 0 ? 1 : -1;
-            const curveSign = index % 2 === 0 ? 1 : -1;
-            setupAnimatedScroll(scroll, baseCards, dir, curveSign, 26);
+            setupAnimatedScroll(scroll, baseCards, dir, 26);
         });
-
         const footer = document.createElement('footer');
         footer.className = 'portfolio-footer';
         footer.innerHTML = `
