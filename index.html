@@ -59,21 +59,6 @@
     </style>
 </head>
 <body>
-    <script>
-      window.addEventListener('error', e => {
-        document.body.insertAdjacentHTML('beforeend',
-          `<pre style="color:red;padding:10px;position:fixed;top:0;left:0;z-index:9999">${e.message}\n${e.filename}:${e.lineno}</pre>`);
-      });
-    </script>
-    
-    <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-        "three/examples/jsm/": "https://unpkg.com/three@0.170.0/examples/jsm/"
-      }
-    }
-    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script type="module" src="main.js"></script>
 </body>
