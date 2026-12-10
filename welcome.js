@@ -84,7 +84,7 @@ export function showWelcomeScreen() {
                     {
                         name: "Lector Story",
                         description: "@lector_story",
-                        image: "/lector_story",
+                        image: "/lector_story.jpg",
                         url: "https://www.instagram.com/lector_story",
                         type: "INSTAGRAM"
                     },
