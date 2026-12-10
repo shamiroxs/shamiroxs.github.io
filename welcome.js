@@ -172,7 +172,7 @@ export function showWelcomeScreen() {
                     {
                         name: "Email Me",
                         description: "mantutorialofficial@gmail.com",
-                        image: null,
+                        image: "/gmail.jpg",
                         url: "mailto:mantutorialofficial@gmail.com",
                         type: "CONTACT"
                     }
