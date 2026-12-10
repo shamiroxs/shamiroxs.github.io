@@ -85,12 +85,15 @@ async function initializeApp() {
     initScene(assets, chara);
 }
 
-async function startApp() {
-    // Show welcome page and wait for user click
-    await showWelcomeScreen();
 
-    // Start your existing loading screen and 3D application
-    await initializeApp();
+async function startApp() {
+
+    const selectedProject = await showWelcomeScreen();
+
+    if (selectedProject === 'balloon') {
+        await initializeApp();
+    }
 }
 
 startApp();
+
