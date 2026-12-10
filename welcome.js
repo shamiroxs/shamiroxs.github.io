@@ -738,5 +738,3 @@ export function showWelcomeScreen() {
         document.body.appendChild(screen);
     });
 }
-
-make it look better
