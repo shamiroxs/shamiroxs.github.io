@@ -250,7 +250,39 @@ export function showWelcomeScreen() {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
+                gap: 12px;
                 margin-bottom: 16px;
+            }
+            
+            .portfolio-nav-group {
+                display: inline-flex;
+                gap: 8px;
+            }
+            
+            .portfolio-nav-btn {
+                width: 32px;
+                height: 32px;
+                border-radius: 999px;
+                border: 1px solid rgba(157, 187, 255, 0.25);
+                background: rgba(255, 255, 255, 0.06);
+                color: #dce6fa;
+                font-size: 16px;
+                line-height: 1;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+            }
+            
+            .portfolio-nav-btn:hover {
+                background: rgba(157, 187, 255, 0.16);
+                border-color: rgba(157, 187, 255, 0.6);
+                transform: translateY(-1px);
+            }
+            
+            .portfolio-nav-btn:active {
+                transform: scale(0.95);
             }
 
             .portfolio-section-title {
@@ -629,33 +661,61 @@ export function showWelcomeScreen() {
 
         projects.forEach((section, index) => {
             const isCircle = section.category !== "Games & Web Applications";
-
+        
             const sectionElement = document.createElement('section');
             sectionElement.className = 'portfolio-section';
-
+        
             const header = document.createElement('div');
             header.className = 'portfolio-section-header';
-
+        
             const heading = document.createElement('h2');
             heading.className = 'portfolio-section-title';
             heading.textContent = section.category;
-
+        
+            const navGroup = document.createElement('div');
+            navGroup.className = 'portfolio-nav-group';
+        
+            const prevBtn = document.createElement('button');
+            prevBtn.type = 'button';
+            prevBtn.className = 'portfolio-nav-btn';
+            prevBtn.setAttribute('aria-label', `Scroll ${section.category} left`);
+            prevBtn.textContent = '‹';
+        
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'portfolio-nav-btn';
+            nextBtn.setAttribute('aria-label', `Scroll ${section.category} right`);
+            nextBtn.textContent = '›';
+        
+            navGroup.appendChild(prevBtn);
+            navGroup.appendChild(nextBtn);
+        
             header.appendChild(heading);
-
+            header.appendChild(navGroup);
+        
             const scroll = document.createElement('div');
             scroll.className = 'portfolio-scroll';
-
+        
             const baseCards = section.items.map((project) => createCardElement(project, isCircle));
             baseCards.forEach((card) => scroll.appendChild(card));
-
+        
+            const nudgeScroll = (delta) => {
+                scroll.scrollTo({
+                    left: scroll.scrollLeft + delta,
+                    behavior: 'smooth'
+                });
+            };
+        
+            prevBtn.addEventListener('click', () => nudgeScroll(-320));
+            nextBtn.addEventListener('click', () => nudgeScroll(320));
+        
             sectionElement.appendChild(header);
             sectionElement.appendChild(scroll);
             container.appendChild(sectionElement);
-
+        
             const dir = index % 2 === 0 ? 1 : -1;
             setupAnimatedScroll(scroll, baseCards, dir, 26);
         });
-
         const footer = document.createElement('footer');
         footer.className = 'portfolio-footer';
         footer.innerHTML = `
