@@ -649,7 +649,8 @@ export function showWelcomeScreen() {
                 background: rgba(7, 10, 17, 0.65);
                 border: 1px solid rgba(255, 255, 255, 0.08);
             }
-            .portfolio-speed-btn {
+            .portfolio-speed-btn,
+            .portfolio-view-btn {
                 border: none;
                 background: transparent;
                 color: #9aa7be;
@@ -661,7 +662,8 @@ export function showWelcomeScreen() {
                 cursor: pointer;
                 transition: all 0.2s ease;
             }
-            .portfolio-speed-btn.is-active { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
+            .portfolio-speed-btn.is-active,
+            .portfolio-view-btn.is-active { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
 
             .portfolio-grid {
                 display: grid;
@@ -727,6 +729,90 @@ export function showWelcomeScreen() {
             .portfolio-ring-stage.is-flat { height: auto; cursor: default; touch-action: auto; padding: 14px 0 6px; }
             .portfolio-ring-stage.is-flat .portfolio-ring { position: relative; display: flex; flex-wrap: wrap; gap: 18px; transform: none !important; }
             .portfolio-ring-stage.is-flat .portfolio-ring-slot { position: relative; top: 0; left: 0; margin-left: 0 !important; transform: none !important; }
+
+            /* ---------- Vertical drum: one row per category ---------- */
+            .is-gone { display: none !important; }
+            .portfolio-drum-wrap { position: relative; margin-top: 36px; }
+            .portfolio-drum-stage {
+                position: relative;
+                height: 640px;
+                perspective: 1700px;
+                perspective-origin: 50% 50%;
+                overflow: hidden;
+                touch-action: pan-x;
+                cursor: grab;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
+                mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
+            }
+            .portfolio-drum-stage.is-dragging { cursor: grabbing; }
+            .portfolio-drum { position: absolute; inset: 0; transform-style: preserve-3d; }
+            .portfolio-drum-row {
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: 50%;
+                height: 372px;
+                margin-top: -186px;
+                padding: 12px 46px 0 22px;
+                border-radius: 22px;
+                background: linear-gradient(180deg, rgba(20, 28, 46, 0.55), rgba(12, 18, 30, 0.4));
+                border: 1px solid rgba(157, 187, 255, 0.12);
+                transform-style: preserve-3d;
+            }
+            .portfolio-drum-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+            .portfolio-drum-strip { display: flex; justify-content: center; align-items: flex-start; gap: 16px; transform-style: preserve-3d; }
+            .portfolio-drum-slot { position: relative; flex: 0 0 auto; transform-style: preserve-3d; }
+            .portfolio-drum-row, .portfolio-drum-row * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+            /* Fewer than 5 rows (filters/search): plain stacked rows, no drum */
+            .portfolio-drum-stage.is-flat {
+                height: auto;
+                overflow: visible;
+                cursor: default;
+                touch-action: auto;
+                -webkit-mask-image: none;
+                mask-image: none;
+            }
+            .portfolio-drum-stage.is-flat .portfolio-drum { position: relative; display: flex; flex-direction: column; gap: 24px; }
+            .portfolio-drum-stage.is-flat .portfolio-drum-row { position: relative; top: 0; margin-top: 0; height: auto; padding-bottom: 18px; transform: none !important; }
+            .portfolio-drum-stage.is-flat .portfolio-drum-strip { flex-wrap: wrap; justify-content: flex-start; }
+
+            .portfolio-drum-nav {
+                position: absolute;
+                right: 6px;
+                top: 50%;
+                transform: translateY(-50%);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+                z-index: 3;
+            }
+            .portfolio-drum-btn {
+                position: relative;
+                width: 28px;
+                height: 28px;
+                padding: 0;
+                border-radius: 50%;
+                border: 1px solid rgba(157, 187, 255, 0.25);
+                background: rgba(255, 255, 255, 0.06);
+                color: #dce6fa;
+                font-size: 11px;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: background 0.2s ease, transform 0.2s ease;
+            }
+            .portfolio-drum-btn:hover { background: rgba(157, 187, 255, 0.18); }
+            .portfolio-drum-btn.is-dot { width: 11px; height: 11px; border: none; background: rgba(157, 187, 255, 0.28); }
+            .portfolio-drum-btn.is-dot::before { content: ''; position: absolute; inset: -8px; }
+            .portfolio-drum-btn.is-dot.is-active { background: #9dbbff; box-shadow: 0 0 10px #7aa6ff; transform: scale(1.3); }
+            @media (max-width: 900px) {
+                .portfolio-view-group, .portfolio-drum-wrap { display: none !important; }
+            }
 
             /* ---------- OPTION 2: layered 3D card ---------- */
             .portfolio-card {
@@ -1029,7 +1115,11 @@ export function showWelcomeScreen() {
                                 aria-label="Clear search"
                             >×</button>
                         </div>
-                        <div class="portfolio-speed-group" role="group" aria-label="Ring rotation speed">
+                        <div class="portfolio-speed-group portfolio-view-group" role="group" aria-label="Layout">
+                            <button type="button" class="portfolio-view-btn is-active" data-view="rings">Rings</button>
+                            <button type="button" class="portfolio-view-btn" data-view="drum">Drum</button>
+                        </div>
+                        <div class="portfolio-speed-group" role="group" aria-label="Rotation speed">
                             <button type="button" class="portfolio-speed-btn" data-speed="0.55">Calm</button>
                             <button type="button" class="portfolio-speed-btn is-active" data-speed="1">Drift</button>
                             <button type="button" class="portfolio-speed-btn" data-speed="2.1">Brisk</button>
@@ -1069,6 +1159,7 @@ export function showWelcomeScreen() {
         const rings = [];
         let activeGroup = 'all';
         let activeQuery = '';
+        let view = 'rings'; // 'rings' (two columns) or 'drum' (vertical ring, one row per category)
         let lastFocusedElement = null;
 
         const emptyState = document.createElement('div');
@@ -1507,6 +1598,304 @@ export function showWelcomeScreen() {
             };
         }
 
+        /* ---------------- vertical drum: one row per category ---------------- */
+
+        function createDrum() {
+            const ROW_H = 372;
+            const ROW_GAP = 28;
+            const DRUM_MIN = 5;      // fewer rows than this render as a plain stack
+            const AUTO_SECONDS = 6;  // idle time before advancing to the next row
+
+            const wrap = document.createElement('div');
+            wrap.className = 'portfolio-drum-wrap is-gone';
+            const stage = document.createElement('div');
+            stage.className = 'portfolio-drum-stage';
+            stage.setAttribute('role', 'group');
+            stage.setAttribute('aria-label', 'Category drum');
+            const drumEl = document.createElement('div');
+            drumEl.className = 'portfolio-drum';
+            stage.appendChild(drumEl);
+            const nav = document.createElement('div');
+            nav.className = 'portfolio-drum-nav';
+            wrap.appendChild(stage);
+            wrap.appendChild(nav);
+
+            let rows = [];
+            let dots = [];
+            let key = '';
+            let n = 0;
+            let step = 60;
+            let radius = 0;
+            let angle = 0;
+            let vel = 0;
+            let snapTarget = null;
+            let needSnap = false;
+            let flat = true;
+            let hover = false;
+            let focused = false;
+            let dragging = false;
+            let justDragged = false;
+            let pausedUntil = 0;
+            let idle = 0;
+            let wheelLock = 0;
+            let activeIdx = -1;
+            const mod = (a, m) => ((a % m) + m) % m;
+
+            function paint() {
+                if (flat) return;
+                drumEl.style.transform = `translateZ(${-radius}px) rotateX(${angle}deg)`;
+                for (const r of rows) {
+                    const on = Math.cos(((r.angle + angle) * Math.PI) / 180) > 0.3;
+                    if (r.on !== on) {
+                        r.on = on;
+                        r.el.style.pointerEvents = on ? 'auto' : 'none';
+                    }
+                }
+                const idx = mod(Math.round(angle / step), n);
+                if (idx !== activeIdx) {
+                    activeIdx = idx;
+                    dots.forEach((d, j) => d.classList.toggle('is-active', j === idx));
+                }
+            }
+
+            function nudge(dir) {
+                if (flat || !rows.length) return;
+                vel = 0;
+                needSnap = false;
+                idle = 0;
+                snapTarget = (Math.round((snapTarget ?? angle) / step) + dir) * step;
+                pausedUntil = performance.now() + 2500;
+            }
+
+            function goTo(i) {
+                if (flat) return;
+                vel = 0;
+                needSnap = false;
+                idle = 0;
+                const k = Math.round((angle - i * step) / 360);
+                snapTarget = i * step + 360 * k;
+                pausedUntil = performance.now() + 2500;
+            }
+
+            function makeBtn(text, label, onClick) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'portfolio-drum-btn';
+                b.textContent = text;
+                b.title = label;
+                b.setAttribute('aria-label', label);
+                b.addEventListener('click', onClick);
+                nav.appendChild(b);
+                return b;
+            }
+
+            function setRows(data) {
+                const newKey = data.map((r) => `${r.category}:${r.items.length}`).join('|');
+                if (newKey === key) return;
+                key = newKey;
+
+                drumEl.textContent = '';
+                nav.textContent = '';
+                rows = [];
+                dots = [];
+                n = data.length;
+                flat = n < DRUM_MIN;
+                angle = 0;
+                vel = 0;
+                snapTarget = null;
+                needSnap = false;
+                activeIdx = -1;
+                stage.classList.toggle('is-flat', flat);
+                nav.classList.toggle('is-gone', flat);
+                if (!n) return;
+
+                const maxItems = Math.max(...data.map((r) => r.items.length));
+                const avail = Math.max(container.clientWidth - 72 - 68, 320);
+                const cardW = clamp(Math.floor((avail - 16 * (maxItems - 1)) / maxItems), 170, 230);
+                step = 360 / n;
+                radius = flat ? 0 : Math.round((ROW_H + ROW_GAP) / 2 / Math.tan(Math.PI / n));
+
+                data.forEach((r, i) => {
+                    const row = document.createElement('div');
+                    row.className = 'portfolio-drum-row';
+
+                    const head = document.createElement('div');
+                    head.className = 'portfolio-drum-head';
+                    const title = document.createElement('h2');
+                    title.className = 'portfolio-section-title';
+                    title.textContent = r.category;
+                    const tag = document.createElement('span');
+                    tag.className = 'portfolio-status-tag';
+                    tag.textContent = `${r.items.length} item${r.items.length === 1 ? '' : 's'}`;
+                    head.appendChild(title);
+                    head.appendChild(tag);
+
+                    const strip = document.createElement('div');
+                    strip.className = 'portfolio-drum-strip';
+                    r.items.forEach((p) => {
+                        const slot = document.createElement('div');
+                        slot.className = 'portfolio-drum-slot';
+                        slot.style.width = `${cardW}px`;
+                        slot.appendChild(createCardElement(p, r.isCircle, false));
+                        strip.appendChild(slot);
+                    });
+
+                    row.appendChild(head);
+                    row.appendChild(strip);
+                    if (!flat) row.style.transform = `rotateX(${-i * step}deg) translateZ(${radius}px)`;
+                    drumEl.appendChild(row);
+                    rows.push({ el: row, angle: -i * step, on: undefined });
+                });
+
+                if (!flat) {
+                    makeBtn('▲', 'Previous row', () => nudge(-1));
+                    data.forEach((r, i) => {
+                        const b = makeBtn('', r.category, () => goTo(i));
+                        b.classList.add('is-dot');
+                        dots.push(b);
+                    });
+                    makeBtn('▼', 'Next row', () => nudge(1));
+                    paint();
+                }
+            }
+
+            function update(dt) {
+                if (flat || !rows.length || dragging) return;
+
+                if (snapTarget !== null) {
+                    angle += (snapTarget - angle) * Math.min(1, dt * 7);
+                    if (Math.abs(snapTarget - angle) < 0.05) {
+                        angle = snapTarget;
+                        snapTarget = null;
+                    }
+                } else if (Math.abs(vel) > 8) {
+                    angle += vel * dt;
+                    vel *= Math.exp(-4 * dt);
+                    needSnap = true;
+                } else if (vel !== 0 || needSnap) {
+                    vel = 0;
+                    needSnap = false;
+                    snapTarget = Math.round(angle / step) * step; // always come to rest on a row
+                } else {
+                    const canAuto =
+                        !hover && !focused && !prefersReduced && shared.speed > 0 && performance.now() >= pausedUntil;
+                    if (canAuto) {
+                        idle += dt * shared.speed;
+                        if (idle > AUTO_SECONDS) nudge(1);
+                    } else {
+                        idle = 0;
+                    }
+                }
+                paint();
+            }
+
+            // ---- vertical drag spins the drum
+            let pid = null;
+            let startX = 0;
+            let startY = 0;
+            let lastY = 0;
+            let lastT = 0;
+            let moved = false;
+            let dragVel = 0;
+
+            stage.addEventListener('pointerdown', (e) => {
+                if (flat || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                pid = e.pointerId;
+                startX = e.clientX;
+                startY = lastY = e.clientY;
+                lastT = performance.now();
+                moved = false;
+                justDragged = false;
+                dragVel = 0;
+            });
+
+            stage.addEventListener('pointermove', (e) => {
+                if (pid !== e.pointerId) return;
+                if (!moved) {
+                    const dy = Math.abs(e.clientY - startY);
+                    const dx = Math.abs(e.clientX - startX);
+                    if (dy > 6 && dy > dx) {
+                        moved = true;
+                        dragging = true;
+                        snapTarget = null;
+                        vel = 0;
+                        stage.setPointerCapture?.(pid);
+                        stage.classList.add('is-dragging');
+                    } else {
+                        return;
+                    }
+                }
+                const now = performance.now();
+                const dtS = Math.max((now - lastT) / 1000, 0.001);
+                // dragging down brings the previous row down to the front
+                const dDeg = -(e.clientY - lastY) * (180 / (Math.PI * Math.max(radius, 1)));
+                angle += dDeg;
+                dragVel = dragVel * 0.6 + (dDeg / dtS) * 0.4;
+                lastY = e.clientY;
+                lastT = now;
+                paint();
+            });
+
+            const endDrag = (e) => {
+                if (pid !== e.pointerId) return;
+                pid = null;
+                if (!moved) return;
+                dragging = false;
+                vel = clamp(dragVel, -500, 500);
+                needSnap = true;
+                pausedUntil = performance.now() + 1500;
+                justDragged = true;
+                setTimeout(() => { justDragged = false; }, 60);
+                stage.classList.remove('is-dragging');
+            };
+            stage.addEventListener('pointerup', endDrag);
+            stage.addEventListener('pointercancel', endDrag);
+
+            stage.addEventListener('click', (e) => {
+                if (justDragged) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    justDragged = false;
+                }
+            }, true);
+
+            stage.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
+            stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover = false; });
+
+            // Wheel over the drum steps one row at a time (page scrolls normally elsewhere)
+            stage.addEventListener('wheel', (e) => {
+                if (flat || e.ctrlKey || Math.abs(e.deltaY) < 4) return;
+                e.preventDefault();
+                const now = performance.now();
+                if (now < wheelLock) return;
+                wheelLock = now + 450;
+                nudge(e.deltaY > 0 ? 1 : -1);
+            }, { passive: false });
+
+            stage.addEventListener('keydown', (e) => {
+                if (flat) return;
+                if (e.key === 'ArrowDown') { e.preventDefault(); nudge(1); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); nudge(-1); }
+            });
+
+            // Keyboard focus brings that row to the front
+            stage.addEventListener('focusin', (e) => {
+                focused = true;
+                if (flat) return;
+                const rowEl = e.target.closest('.portfolio-drum-row');
+                const i = rows.findIndex((r) => r.el === rowEl);
+                if (i >= 0) goTo(i);
+            });
+            stage.addEventListener('focusout', () => { focused = false; });
+
+            return {
+                wrap,
+                setRows,
+                update,
+                invalidate() { key = ''; }
+            };
+        }
+
         /* ---------------- filters ---------------- */
 
         function applyFilters() {
@@ -1520,6 +1909,9 @@ export function showWelcomeScreen() {
                     : s.items.filter((p) =>
                         [p.name, p.description, p.type].some((t) => t.toLowerCase().includes(q))
                     );
+
+                s.groupOk = groupMatches;
+                s.matches = matches;
 
                 if (s.lastQuery !== q) {
                     s.ring.setItems(matches, Boolean(q));
@@ -1541,6 +1933,28 @@ export function showWelcomeScreen() {
             if (shown.length % 2 === 1) shown[shown.length - 1].sectionEl.classList.add('is-wide');
 
             emptyState.classList.toggle('is-visible', visibleSections === 0);
+            if (view === 'drum') syncDrum();
+        }
+
+        const canDrum = () => window.innerWidth > 900;
+
+        function syncDrum() {
+            drum.setRows(
+                sections
+                    .filter((s) => s.groupOk && s.matches.length)
+                    .map((s) => ({ category: s.category, isCircle: s.isCircle, items: s.matches }))
+            );
+        }
+
+        function setView(v) {
+            if (v === 'drum' && !canDrum()) v = 'rings';
+            view = v;
+            grid.classList.toggle('is-gone', v === 'drum');
+            drum.wrap.classList.toggle('is-gone', v !== 'drum');
+            container.querySelectorAll('.portfolio-view-btn').forEach((b) => {
+                b.classList.toggle('is-active', b.dataset.view === v);
+            });
+            applyFilters(); // also builds the drum when switching to it
         }
 
         /* ---------------- build sections ---------------- */
@@ -1605,6 +2019,8 @@ export function showWelcomeScreen() {
 
             sections.push({
                 sectionEl: sectionElement,
+                category: section.category,
+                isCircle,
                 group: section.group,
                 items: section.items,
                 ring,
@@ -1613,6 +2029,8 @@ export function showWelcomeScreen() {
             });
         });
 
+        const drum = createDrum();
+        container.appendChild(drum.wrap);
         container.appendChild(grid);
         container.appendChild(emptyState);
 
@@ -1627,7 +2045,16 @@ export function showWelcomeScreen() {
             cleanupFns.push(() => io.disconnect());
         }
 
-        const onResize = () => sections.forEach((s) => s.ring.relayout());
+        const onResize = () => {
+            sections.forEach((s) => s.ring.relayout());
+            if (view !== 'drum') return;
+            if (!canDrum()) {
+                setView('rings');
+            } else {
+                drum.invalidate(); // card size depends on width
+                applyFilters();
+            }
+        };
         window.addEventListener('resize', onResize);
         cleanupFns.push(() => window.removeEventListener('resize', onResize));
 
@@ -1681,6 +2108,10 @@ export function showWelcomeScreen() {
                     b.classList.toggle('is-active', b === btn);
                 });
             });
+        });
+
+        container.querySelectorAll('.portfolio-view-btn').forEach((btn) => {
+            btn.addEventListener('click', () => setView(btn.dataset.view || 'rings'));
         });
 
         /* ---------------- pointer / scroll / gyro inputs ---------------- */
@@ -1786,7 +2217,8 @@ export function showWelcomeScreen() {
             if (lastT === null) lastT = t;
             const dt = Math.min((t - lastT) / 1000, 0.1);
             lastT = t;
-            rings.forEach((r) => r.update(dt));
+            if (view === 'drum') drum.update(dt);
+            else rings.forEach((r) => r.update(dt));
             backdrop?.update(dt);
             rafId = requestAnimationFrame(frame);
         };
