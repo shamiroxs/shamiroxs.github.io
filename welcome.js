@@ -753,14 +753,15 @@ export function showWelcomeScreen() {
                 left: 0;
                 right: 0;
                 top: 50%;
-                height: 372px;
-                margin-top: -186px;
-                padding: 12px 46px 0 22px;
+                height: 384px;
+                margin-top: -192px;
+                padding: 12px 22px 0 22px;
                 border-radius: 22px;
                 background: linear-gradient(180deg, rgba(20, 28, 46, 0.55), rgba(12, 18, 30, 0.4));
                 border: 1px solid rgba(157, 187, 255, 0.12);
                 transform-style: preserve-3d;
             }
+            .portfolio-drum-row .portfolio-ring-stage:not(.is-flat) { height: 322px; }
             .portfolio-drum-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
             .portfolio-drum-strip { display: flex; justify-content: center; align-items: flex-start; gap: 16px; transform-style: preserve-3d; }
             .portfolio-drum-slot { position: relative; flex: 0 0 auto; transform-style: preserve-3d; }
@@ -1504,6 +1505,7 @@ export function showWelcomeScreen() {
             // ---- pointer: drag to spin
             let pid = null;
             let startX = 0;
+            let startYr = 0;
             let lastX = 0;
             let lastT = 0;
             let moved = false;
@@ -1513,6 +1515,7 @@ export function showWelcomeScreen() {
                 if (flat || (e.pointerType === 'mouse' && e.button !== 0)) return;
                 pid = e.pointerId;
                 startX = lastX = e.clientX;
+                startYr = e.clientY;
                 lastT = performance.now();
                 moved = false;
                 justDragged = false;
@@ -1521,7 +1524,11 @@ export function showWelcomeScreen() {
 
             stage.addEventListener('pointermove', (e) => {
                 if (pid !== e.pointerId) return;
-                if (!moved && Math.abs(e.clientX - startX) > 6) {
+                if (
+                    !moved &&
+                    Math.abs(e.clientX - startX) > 6 &&
+                    Math.abs(e.clientX - startX) > Math.abs(e.clientY - startYr)
+                ) {
                     moved = true;
                     dragging = true;
                     snapTarget = null;
@@ -1601,7 +1608,7 @@ export function showWelcomeScreen() {
         /* ---------------- vertical drum: one row per category ---------------- */
 
         function createDrum() {
-            const ROW_H = 372;
+            const ROW_H = 384;
             const ROW_GAP = 28;
             const DRUM_MIN = 5;      // fewer rows than this render as a plain stack
             const AUTO_SECONDS = 6;  // idle time before advancing to the next row
@@ -1649,6 +1656,7 @@ export function showWelcomeScreen() {
                     if (r.on !== on) {
                         r.on = on;
                         r.el.style.pointerEvents = on ? 'auto' : 'none';
+                        r.ring.setVisible(on);
                     }
                 }
                 const idx = mod(Math.round(angle / step), n);
@@ -1709,9 +1717,7 @@ export function showWelcomeScreen() {
                 nav.classList.toggle('is-gone', flat);
                 if (!n) return;
 
-                const maxItems = Math.max(...data.map((r) => r.items.length));
-                const avail = Math.max(container.clientWidth - 72 - 68, 320);
-                const cardW = clamp(Math.floor((avail - 16 * (maxItems - 1)) / maxItems), 170, 230);
+                const searching = Boolean(activeQuery.trim());
                 step = 360 / n;
                 radius = flat ? 0 : Math.round((ROW_H + ROW_GAP) / 2 / Math.tan(Math.PI / n));
 
@@ -1730,21 +1736,20 @@ export function showWelcomeScreen() {
                     head.appendChild(title);
                     head.appendChild(tag);
 
-                    const strip = document.createElement('div');
-                    strip.className = 'portfolio-drum-strip';
-                    r.items.forEach((p) => {
-                        const slot = document.createElement('div');
-                        slot.className = 'portfolio-drum-slot';
-                        slot.style.width = `${cardW}px`;
-                        slot.appendChild(createCardElement(p, r.isCircle, false));
-                        strip.appendChild(slot);
+                    // Each row holds its own horizontal ring (spins around Y),
+                    // while the drum itself spins around X.
+                    const ring = createRing({
+                        ariaLabel: `${r.category} gallery`,
+                        isCircle: r.isCircle,
+                        direction: i % 2 === 0 ? 1 : -1
                     });
+                    ring.setItems(r.items, flat && searching);
 
                     row.appendChild(head);
-                    row.appendChild(strip);
+                    row.appendChild(ring.stage);
                     if (!flat) row.style.transform = `rotateX(${-i * step}deg) translateZ(${radius}px)`;
                     drumEl.appendChild(row);
-                    rows.push({ el: row, angle: -i * step, on: undefined });
+                    rows.push({ el: row, angle: -i * step, on: undefined, ring });
                 });
 
                 if (!flat) {
@@ -1760,6 +1765,7 @@ export function showWelcomeScreen() {
             }
 
             function update(dt) {
+                for (const r of rows) r.ring.update(dt);
                 if (flat || !rows.length || dragging) return;
 
                 if (snapTarget !== null) {
