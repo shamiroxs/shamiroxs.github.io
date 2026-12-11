@@ -496,6 +496,35 @@ export function showWelcomeScreen() {
         // Shared live state: UI writes, the 3D backdrop and rings read.
         const shared = { wind: 1, speed: 1, mx: 0, my: 0, scroll: 0 };
 
+        // Snap sound for the drum (public/sounds/snap.mp3). A small pool lets fast spins overlap.
+        function createSnap(src) {
+            const pool = Array.from({ length: 3 }, () => {
+                const a = new Audio(src);
+                a.preload = 'auto';
+                a.volume = 0.6;
+                return a;
+            });
+            let next = 0;
+            let last = 0;
+            return {
+                muted: false,
+                play() {
+                    if (this.muted) return;
+                    const now = performance.now();
+                    if (now - last < 70) return; // don't machine-gun during fast spins
+                    last = now;
+                    const a = pool[next++ % pool.length];
+                    try { a.currentTime = 0; } catch { /* not ready yet */ }
+                    a.play().catch(() => { /* blocked until the first user gesture */ });
+                },
+                dispose() {
+                    pool.forEach((a) => { a.pause(); a.removeAttribute('src'); a.load(); });
+                }
+            };
+        }
+        const snap = createSnap('/sounds/snap.mp3');
+        cleanupFns.push(() => snap.dispose());
+
         const style = document.createElement('style');
         style.textContent = `
             #portfolio-screen {
@@ -662,6 +691,17 @@ export function showWelcomeScreen() {
                 cursor: pointer;
                 transition: all 0.2s ease;
             }
+            .portfolio-sound-btn {
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                background: rgba(7, 10, 17, 0.65);
+                color: #c7d8ff;
+                border-radius: 999px;
+                font-size: 13px;
+                line-height: 1;
+                padding: 6px 11px;
+                cursor: pointer;
+            }
+            .portfolio-sound-btn:hover { border-color: rgba(157, 187, 255, 0.5); }
             .portfolio-speed-btn.is-active { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
 
             .portfolio-section-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
@@ -1136,6 +1176,7 @@ export function showWelcomeScreen() {
                                 aria-label="Clear search"
                             >×</button>
                         </div>
+                        <button type="button" class="portfolio-sound-btn" id="portfolio-sound-btn" aria-pressed="true" aria-label="Sound effects on" title="Sound effects">🔊</button>
                         <div class="portfolio-speed-group" role="group" aria-label="Rotation speed">
                             <button type="button" class="portfolio-speed-btn" data-speed="0.55">Calm</button>
                             <button type="button" class="portfolio-speed-btn is-active" data-speed="1">Drift</button>
@@ -1657,6 +1698,7 @@ export function showWelcomeScreen() {
             let idle = 0;
             let wheelLock = 0;
             let activeIdx = -1;
+            let userDriven = false; // auto-advance stays silent; user movement plays the snap
             const mod = (a, m) => ((a % m) + m) % m;
 
             function paint() {
@@ -1672,13 +1714,15 @@ export function showWelcomeScreen() {
                 }
                 const idx = mod(Math.round(angle / step), n);
                 if (idx !== activeIdx) {
+                    if (activeIdx !== -1 && userDriven) snap.play();
                     activeIdx = idx;
                     dots.forEach((d, j) => d.classList.toggle('is-active', j === idx));
                 }
             }
 
-            function nudge(dir) {
+            function nudge(dir, auto = false) {
                 if (flat || !rows.length) return;
+                userDriven = !auto;
                 vel = 0;
                 needSnap = false;
                 idle = 0;
@@ -1688,6 +1732,7 @@ export function showWelcomeScreen() {
 
             function goTo(i) {
                 if (flat) return;
+                userDriven = true;
                 vel = 0;
                 needSnap = false;
                 idle = 0;
@@ -1820,7 +1865,7 @@ export function showWelcomeScreen() {
                         !hover && !focused && !prefersReduced && shared.speed > 0 && performance.now() >= pausedUntil;
                     if (canAuto) {
                         idle += dt * shared.speed;
-                        if (idle > AUTO_SECONDS) nudge(1);
+                        if (idle > AUTO_SECONDS) nudge(1, true);
                     } else {
                         idle = 0;
                     }
@@ -1856,6 +1901,7 @@ export function showWelcomeScreen() {
                     if (dy > 6 && dy > dx) {
                         moved = true;
                         dragging = true;
+                        userDriven = true;
                         snapTarget = null;
                         vel = 0;
                         stage.setPointerCapture?.(pid);
@@ -2037,6 +2083,14 @@ export function showWelcomeScreen() {
                     b.classList.toggle('is-active', b === btn);
                 });
             });
+        });
+
+        const soundBtn = container.querySelector('#portfolio-sound-btn');
+        soundBtn?.addEventListener('click', () => {
+            snap.muted = !snap.muted;
+            soundBtn.textContent = snap.muted ? '🔇' : '🔊';
+            soundBtn.setAttribute('aria-pressed', String(!snap.muted));
+            soundBtn.setAttribute('aria-label', snap.muted ? 'Sound effects off' : 'Sound effects on');
         });
 
         /* ---------------- pointer / scroll / gyro inputs ---------------- */
