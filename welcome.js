@@ -1,3 +1,284 @@
+import * as THREE from 'three';
+
+/* ==========================================================================
+   Helpers
+   ========================================================================== */
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const MIN_SLOTS = 6;     // a ring always has at least this many slots (short lists repeat)
+const RING_GAP = 36;     // px between cards on the ring
+const AUTO_DEG_PER_SEC = 7;
+const getCardWidth = () => (window.innerWidth <= 768 ? 205 : 250);
+
+function radialTexture(stops, size = 128) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    stops.forEach(([o, col]) => grad.addColorStop(o, col));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(c);
+}
+
+/* ==========================================================================
+   OPTION 1: Three.js backdrop (depth-layered stars, nebula, 3D balloon)
+   shared = { wind, speed, mx, my, scroll } is written by the UI, read here.
+   ========================================================================== */
+
+function createBackdrop(canvas, shared, { reduced, lowPower }) {
+    let renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({
+            canvas,
+            alpha: true,
+            antialias: !lowPower,
+            powerPreference: 'high-performance'
+        });
+    } catch {
+        return null; // no WebGL: the CSS gradient background remains
+    }
+
+    const pr = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.75);
+    renderer.setPixelRatio(pr);
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+    camera.position.set(0, 0, 12);
+
+    // ---- Stars: three shells at different depths, each parallaxes differently
+    const dot = radialTexture([[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']], 64);
+    const tints = [new THREE.Color(0xb6ceff), new THREE.Color(0xffffff), new THREE.Color(0xc9b8ff)];
+    const density = lowPower ? 0.5 : 1;
+
+    const makeLayer = (count, rMin, rMax, size, opacity, parallax) => {
+        count = Math.floor(count * density);
+        const pos = new Float32Array(count * 3);
+        const col = new Float32Array(count * 3);
+        for (let i = 0; i < count; i += 1) {
+            const u = Math.random() * 2 - 1;
+            const th = Math.random() * Math.PI * 2;
+            const r = rMin + Math.random() * (rMax - rMin);
+            const s = Math.sqrt(1 - u * u);
+            pos.set([r * s * Math.cos(th), r * u, r * s * Math.sin(th)], i * 3);
+            const c = tints[(Math.random() * tints.length) | 0];
+            col.set([c.r, c.g, c.b], i * 3);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const mat = new THREE.PointsMaterial({
+            size: size * pr,
+            sizeAttenuation: false,
+            map: dot,
+            vertexColors: true,
+            transparent: true,
+            opacity,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            fog: false
+        });
+        const pts = new THREE.Points(geo, mat);
+        pts.userData = { parallax, baseOpacity: opacity, twinkle: Math.random() * 6 };
+        scene.add(pts);
+        return pts;
+    };
+
+    const layers = [
+        makeLayer(2200, 90, 140, 1.6, 0.7, 0.4),
+        makeLayer(1100, 50, 85, 2.4, 0.8, 0.8),
+        makeLayer(450, 25, 45, 3.4, 0.85, 1.4)
+    ];
+
+    // ---- Nebula: big additive gradient sprites far behind everything
+    const nebulaDefs = [
+        { col: 'rgba(79,125,243,0.55)', x: -26, y: 8, z: -70, s: 95, o: 0.32 },
+        { col: 'rgba(124,92,255,0.5)', x: 30, y: -10, z: -80, s: 110, o: 0.28 },
+        { col: 'rgba(50,180,210,0.4)', x: 4, y: 22, z: -90, s: 90, o: 0.18 },
+        { col: 'rgba(157,187,255,0.4)', x: -10, y: -26, z: -60, s: 70, o: 0.18 }
+    ];
+    const nebulas = nebulaDefs.map((d) => {
+        const mat = new THREE.SpriteMaterial({
+            map: radialTexture([[0, d.col], [1, 'rgba(0,0,0,0)']], 256),
+            transparent: true,
+            opacity: d.o,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            fog: false
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.position.set(d.x, d.y, d.z);
+        sp.scale.set(d.s, d.s, 1);
+        sp.userData = { bx: d.x, by: d.y, phase: Math.random() * 6 };
+        scene.add(sp);
+        return sp;
+    });
+
+    // ---- Balloon
+    scene.add(new THREE.HemisphereLight(0xcfdcff, 0x1a2140, 1.15));
+    const sun = new THREE.DirectionalLight(0xbcd0ff, 2.2);
+    sun.position.set(5, 8, 6);
+    scene.add(sun);
+
+    const balloon = new THREE.Group();
+    const R = 1.5;
+    const envGeo = new THREE.SphereGeometry(R, 48, 32);
+    {
+        const p = envGeo.attributes.position;
+        for (let i = 0; i < p.count; i += 1) {
+            let x = p.getX(i);
+            let y = p.getY(i);
+            let z = p.getZ(i);
+            if (y < 0) {
+                const k = 1 - 0.62 * Math.pow(-y / R, 1.6);
+                x *= k;
+                z *= k;
+                y *= 1.05;
+            } else {
+                y *= 1.12;
+            }
+            p.setXYZ(i, x, y, z);
+        }
+        envGeo.computeVertexNormals();
+    }
+    const envFlat = envGeo.toNonIndexed();
+    {
+        const p = envFlat.attributes.position;
+        const palette = [new THREE.Color(0x4f7df3), new THREE.Color(0xf4f7ff), new THREE.Color(0x7c5cff), new THREE.Color(0xf4f7ff)];
+        const colors = new Float32Array(p.count * 3);
+        for (let i = 0; i < p.count; i += 3) {
+            const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3;
+            const cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+            const band = Math.floor(((Math.atan2(cz, cx) + Math.PI) / (Math.PI * 2)) * 16) % palette.length;
+            const c = palette[band];
+            for (let v = 0; v < 3; v += 1) colors.set([c.r, c.g, c.b], (i + v) * 3);
+        }
+        envFlat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
+    envGeo.dispose();
+    balloon.add(new THREE.Mesh(envFlat, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.05 })));
+
+    const basket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.38, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 })
+    );
+    basket.position.y = -2.6;
+    balloon.add(basket);
+
+    const ropePts = [];
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
+        ropePts.push(new THREE.Vector3(sx * 0.25, -2.42, sz * 0.25), new THREE.Vector3(sx * 0.52, -1.55, sz * 0.52));
+    });
+    balloon.add(new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints(ropePts),
+        new THREE.LineBasicMaterial({ color: 0xc9b69a, transparent: true, opacity: 0.8 })
+    ));
+
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: radialTexture([[0, 'rgba(255,230,160,1)'], [0.35, 'rgba(255,150,60,0.7)'], [1, 'rgba(255,100,20,0)']], 64),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+    }));
+    flame.position.set(0, -1.9, 0);
+    flame.scale.set(0.9, 0.9, 1);
+    balloon.add(flame);
+
+    const BALLOON_Z = -8;
+    balloon.position.z = BALLOON_Z;
+    balloon.scale.setScalar(0.9);
+    scene.add(balloon);
+
+    // ---- State
+    let t = 0;
+    let wind = 1;
+    let mx = 0;
+    let my = 0;
+    let bx = 0;
+    let bound = 20;
+    let bscale = 0.9;
+
+    const resize = () => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.position.z - BALLOON_Z) * camera.aspect;
+        bound = halfW + 4;
+        if (!bx) bx = reduced ? halfW * 0.6 : halfW * 0.8;
+        if (reduced) draw();
+    };
+
+    function draw() {
+        balloon.position.x = bx;
+        balloon.position.y = 4;
+        renderer.render(scene, camera);
+    }
+
+    function update(dt) {
+        if (reduced) return;
+        t += dt;
+        const k = Math.min(1, dt * 3);
+        wind += (shared.wind - wind) * k;
+        mx += (shared.mx - mx) * k;
+        my += (shared.my - my) * k;
+
+        camera.position.x = mx * 1.1;
+        camera.position.y = my * 0.7 - shared.scroll * 0.004;
+
+        layers.forEach((l, i) => {
+            const par = l.userData.parallax;
+            l.rotation.y += dt * 0.004 * par * wind * shared.speed;
+            l.rotation.x = shared.scroll * 0.00035 * par + my * 0.02 * par;
+            l.rotation.z = mx * 0.015 * par;
+            l.material.opacity = l.userData.baseOpacity * (0.88 + 0.12 * Math.sin(t * 0.6 + l.userData.twinkle + i));
+        });
+
+        nebulas.forEach((n) => {
+            n.position.x = n.userData.bx - mx * 2 + Math.sin(t * 0.05 + n.userData.phase) * 3;
+            n.position.y = n.userData.by - my * 1.5 + Math.cos(t * 0.04 + n.userData.phase) * 2;
+        });
+
+        bx -= dt * 0.65 * wind * shared.speed;
+        if (bx < -bound) bx = bound;
+        const targetScale = wind > 1.5 ? 1.05 : 0.9;
+        bscale += (targetScale - bscale) * k;
+        balloon.scale.setScalar(bscale);
+        balloon.position.set(bx, 4 + Math.sin(t * 0.9) * 0.35, BALLOON_Z);
+        balloon.rotation.z = Math.sin(t * 0.7) * 0.05 - mx * 0.08 - (wind - 1) * 0.06;
+        balloon.rotation.y = t * 0.12;
+        const fl = 0.85 + Math.sin(t * 17) * 0.08 + Math.sin(t * 29) * 0.05;
+        flame.scale.set(fl, fl * 1.1, 1);
+
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    if (reduced) draw();
+
+    return {
+        update,
+        dispose() {
+            window.removeEventListener('resize', resize);
+            scene.traverse((o) => {
+                o.geometry?.dispose?.();
+                const m = o.material;
+                if (m) (Array.isArray(m) ? m : [m]).forEach((mm) => { mm.map?.dispose?.(); mm.dispose(); });
+            });
+            dot.dispose();
+            renderer.dispose();
+            renderer.forceContextLoss?.();
+        }
+    };
+}
+
+/* ==========================================================================
+   Welcome screen
+   ========================================================================== */
+
 export function showWelcomeScreen() {
     return new Promise((resolve) => {
         const projects = [
@@ -202,16 +483,25 @@ export function showWelcomeScreen() {
 
         const totalCreations = projects.reduce((sum, sec) => sum + sec.items.length, 0);
         const exploredSet = new Set();
-
         const cleanupFns = [];
         let isExiting = false;
+
+        const prefersReduced =
+            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const lowPower =
+            (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+            (navigator.deviceMemory && navigator.deviceMemory <= 4);
+
+        // Shared live state: UI writes, the 3D backdrop and rings read.
+        const shared = { wind: 1, speed: 1, mx: 0, my: 0, scroll: 0 };
 
         const style = document.createElement('style');
         style.textContent = `
             #portfolio-screen {
                 --glow-x: 50%;
                 --glow-y: -10%;
-                --wind-boost: 1;
+                --gyro-x: 0deg;
+                --gyro-y: 0deg;
                 position: fixed;
                 inset: 0;
                 z-index: 99999;
@@ -230,15 +520,8 @@ export function showWelcomeScreen() {
                 box-sizing: border-box;
                 -webkit-overflow-scrolling: touch;
             }
-
-            #portfolio-screen.is-exiting {
-                opacity: 0;
-                transform: scale(1.035);
-            }
-
-            #portfolio-screen * {
-                box-sizing: border-box;
-            }
+            #portfolio-screen.is-exiting { opacity: 0; transform: scale(1.035); }
+            #portfolio-screen * { box-sizing: border-box; }
 
             .portfolio-ambient-canvas {
                 position: fixed;
@@ -247,7 +530,6 @@ export function showWelcomeScreen() {
                 height: 100%;
                 pointer-events: none;
                 z-index: 0;
-                opacity: 0.75;
             }
 
             .portfolio-container {
@@ -258,17 +540,8 @@ export function showWelcomeScreen() {
                 padding: 0 36px;
             }
 
-            .portfolio-header {
-                margin-bottom: 32px;
-            }
-
-            .portfolio-topbar {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                flex-wrap: wrap;
-                gap: 12px;
-            }
+            .portfolio-header { margin-bottom: 32px; }
+            .portfolio-topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
             .portfolio-logo {
                 display: inline-block;
@@ -295,14 +568,7 @@ export function showWelcomeScreen() {
                 background: rgba(255, 255, 255, 0.05);
                 border: 1px solid rgba(157, 187, 255, 0.2);
             }
-
-            .portfolio-discovery-dot {
-                width: 7px;
-                height: 7px;
-                border-radius: 50%;
-                background: #7aa6ff;
-                box-shadow: 0 0 8px #7aa6ff;
-            }
+            .portfolio-discovery-dot { width: 7px; height: 7px; border-radius: 50%; background: #7aa6ff; box-shadow: 0 0 8px #7aa6ff; }
 
             .portfolio-heading {
                 font-family: 'Orbitron', sans-serif;
@@ -314,14 +580,7 @@ export function showWelcomeScreen() {
                 -webkit-background-clip: text;
                 color: transparent;
             }
-
-            .portfolio-subtitle {
-                color: #9aa7be;
-                font-size: clamp(14px, 2vw, 17px);
-                letter-spacing: 0.4px;
-                max-width: 640px;
-                margin-bottom: 22px;
-            }
+            .portfolio-subtitle { color: #9aa7be; font-size: clamp(14px, 2vw, 17px); letter-spacing: 0.4px; max-width: 640px; margin-bottom: 22px; }
 
             .portfolio-controls {
                 display: flex;
@@ -335,13 +594,7 @@ export function showWelcomeScreen() {
                 border: 1px solid rgba(255, 255, 255, 0.09);
                 backdrop-filter: blur(10px);
             }
-
-            .portfolio-filters {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-            }
-
+            .portfolio-filters { display: flex; flex-wrap: wrap; gap: 8px; }
             .portfolio-filter-btn {
                 border: 1px solid rgba(157, 187, 255, 0.2);
                 background: rgba(255, 255, 255, 0.04);
@@ -354,31 +607,11 @@ export function showWelcomeScreen() {
                 cursor: pointer;
                 transition: all 0.2s ease;
             }
+            .portfolio-filter-btn:hover { border-color: rgba(157, 187, 255, 0.5); color: #ffffff; }
+            .portfolio-filter-btn.is-active { background: rgba(122, 166, 255, 0.22); border-color: rgba(157, 187, 255, 0.75); color: #ffffff; }
 
-            .portfolio-filter-btn:hover {
-                border-color: rgba(157, 187, 255, 0.5);
-                color: #ffffff;
-            }
-
-            .portfolio-filter-btn.is-active {
-                background: rgba(122, 166, 255, 0.22);
-                border-color: rgba(157, 187, 255, 0.75);
-                color: #ffffff;
-            }
-
-            .portfolio-toolbar-right {
-                display: flex;
-                align-items: center;
-                flex-wrap: wrap;
-                gap: 10px;
-            }
-
-            .portfolio-search-wrap {
-                position: relative;
-                display: inline-flex;
-                align-items: center;
-            }
-
+            .portfolio-toolbar-right { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+            .portfolio-search-wrap { position: relative; display: inline-flex; align-items: center; }
             .portfolio-search {
                 width: 210px;
                 padding: 7px 30px 7px 12px;
@@ -391,16 +624,8 @@ export function showWelcomeScreen() {
                 outline: none;
                 transition: border-color 0.2s ease, width 0.2s ease;
             }
-
-            .portfolio-search:focus {
-                width: 245px;
-                border-color: rgba(157, 187, 255, 0.7);
-            }
-
-            .portfolio-search::placeholder {
-                color: #7987a1;
-            }
-
+            .portfolio-search:focus { width: 245px; border-color: rgba(157, 187, 255, 0.7); }
+            .portfolio-search::placeholder { color: #7987a1; }
             .portfolio-clear-btn {
                 position: absolute;
                 right: 8px;
@@ -413,10 +638,7 @@ export function showWelcomeScreen() {
                 padding: 2px 4px;
                 display: none;
             }
-
-            .portfolio-clear-btn.is-visible {
-                display: inline-flex;
-            }
+            .portfolio-clear-btn.is-visible { display: inline-flex; }
 
             .portfolio-speed-group {
                 display: inline-flex;
@@ -427,7 +649,6 @@ export function showWelcomeScreen() {
                 background: rgba(7, 10, 17, 0.65);
                 border: 1px solid rgba(255, 255, 255, 0.08);
             }
-
             .portfolio-speed-btn {
                 border: none;
                 background: transparent;
@@ -440,34 +661,12 @@ export function showWelcomeScreen() {
                 cursor: pointer;
                 transition: all 0.2s ease;
             }
+            .portfolio-speed-btn.is-active { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
 
-            .portfolio-speed-btn.is-active {
-                background: rgba(157, 187, 255, 0.2);
-                color: #ffffff;
-            }
-
-            .portfolio-section {
-                margin-top: 36px;
-            }
-
-            .portfolio-section.is-hidden {
-                display: none;
-            }
-
-            .portfolio-section-header {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 12px;
-                margin-bottom: 16px;
-            }
-
-            .portfolio-section-meta {
-                display: inline-flex;
-                align-items: center;
-                gap: 10px;
-            }
-
+            .portfolio-section { margin-top: 36px; }
+            .portfolio-section.is-hidden { display: none; }
+            .portfolio-section-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+            .portfolio-section-meta { display: inline-flex; align-items: center; gap: 10px; }
             .portfolio-status-tag {
                 font-size: 10.5px;
                 color: #8fa2c7;
@@ -477,12 +676,7 @@ export function showWelcomeScreen() {
                 background: rgba(255, 255, 255, 0.04);
                 border: 1px solid rgba(255, 255, 255, 0.07);
             }
-
-            .portfolio-nav-group {
-                display: inline-flex;
-                gap: 8px;
-            }
-
+            .portfolio-nav-group { display: inline-flex; gap: 8px; }
             .portfolio-nav-btn {
                 width: 32px;
                 height: 32px;
@@ -498,140 +692,90 @@ export function showWelcomeScreen() {
                 justify-content: center;
                 transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
             }
+            .portfolio-nav-btn:hover { background: rgba(157, 187, 255, 0.16); border-color: rgba(157, 187, 255, 0.6); transform: translateY(-1px); }
+            .portfolio-nav-btn:active { transform: scale(0.95); }
+            .portfolio-section-title { font-family: 'Orbitron', sans-serif; font-size: 14px; letter-spacing: 2px; margin: 0; color: #e1e9fc; text-transform: uppercase; }
 
-            .portfolio-nav-btn:hover {
-                background: rgba(157, 187, 255, 0.16);
-                border-color: rgba(157, 187, 255, 0.6);
-                transform: translateY(-1px);
+            /* ---------- OPTION 3: 3D ring gallery ---------- */
+            .portfolio-ring-stage {
+                position: relative;
+                height: 370px;
+                perspective: 1300px;
+                perspective-origin: 50% 40%;
+                touch-action: pan-y;
+                cursor: grab;
+                user-select: none;
+                -webkit-user-select: none;
             }
+            .portfolio-ring-stage.is-dragging { cursor: grabbing; }
+            .portfolio-ring { position: absolute; inset: 0; transform-style: preserve-3d; }
+            .portfolio-ring-slot { position: absolute; top: 14px; left: 50%; transform-style: preserve-3d; }
+            .portfolio-ring-slot, .portfolio-ring-slot * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 
-            .portfolio-nav-btn:active {
-                transform: scale(0.95);
-            }
+            /* Search results: a flat, wrapping row instead of a ring */
+            .portfolio-ring-stage.is-flat { height: auto; cursor: default; touch-action: auto; padding: 14px 0 6px; }
+            .portfolio-ring-stage.is-flat .portfolio-ring { position: relative; display: flex; flex-wrap: wrap; gap: 18px; transform: none !important; }
+            .portfolio-ring-stage.is-flat .portfolio-ring-slot { position: relative; top: 0; left: 0; margin-left: 0 !important; transform: none !important; }
 
-            .portfolio-section-title {
-                font-family: 'Orbitron', sans-serif;
-                font-size: 14px;
-                letter-spacing: 2px;
-                margin: 0;
-                color: #e1e9fc;
-                text-transform: uppercase;
-            }
-
-            .portfolio-scroll {
-                display: flex;
-                gap: 18px;
-                overflow-x: auto;
-                overflow-y: hidden;
-                padding: 10px 2px 16px;
-                scrollbar-width: none;
-                -ms-overflow-style: none;
-                -webkit-overflow-scrolling: touch;
-            }
-
-            .portfolio-scroll::-webkit-scrollbar {
-                display: none;
-            }
-
+            /* ---------- OPTION 2: layered 3D card ---------- */
             .portfolio-card {
                 --tilt-x: 0deg;
                 --tilt-y: 0deg;
                 --spot-x: 50%;
                 --spot-y: 50%;
+                --px: 0;
+                --py: 0;
                 position: relative;
-                flex: 0 0 250px;
-                width: 250px;
+                display: flex;
+                flex-direction: column;
+                width: 100%;
                 border-radius: 18px;
                 background:
                     radial-gradient(240px circle at var(--spot-x) var(--spot-y), rgba(157, 187, 255, 0.18), transparent 65%),
-                    linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.03));
+                    linear-gradient(180deg, rgba(26, 34, 56, 0.86), rgba(14, 20, 34, 0.86));
                 border: 1px solid rgba(255, 255, 255, 0.1);
                 color: #ffffff;
                 text-decoration: none;
-                transform: perspective(800px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(0);
-                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-                            border-color 0.24s ease,
-                            background 0.24s ease,
-                            box-shadow 0.24s ease;
                 cursor: pointer;
-                display: flex;
-                flex-direction: column;
-                overflow: hidden;
-                backdrop-filter: blur(8px);
-                -webkit-backdrop-filter: blur(8px);
+                -webkit-user-drag: none;
+                transform-style: preserve-3d;
+                transform: rotateX(calc(var(--tilt-x) + var(--gyro-x))) rotateY(calc(var(--tilt-y) + var(--gyro-y))) translateY(0) translateZ(0);
+                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
             }
-
-            .portfolio-card.is-filtered-out {
-                display: none;
-            }
-
             .portfolio-card:hover,
             .portfolio-card:focus-visible {
-                transform: perspective(800px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-6px);
+                transform: rotateX(calc(var(--tilt-x) + var(--gyro-x))) rotateY(calc(var(--tilt-y) + var(--gyro-y))) translateY(-6px) translateZ(18px);
                 border-color: rgba(145, 181, 255, 0.65);
-                background:
-                    radial-gradient(260px circle at var(--spot-x) var(--spot-y), rgba(157, 187, 255, 0.24), transparent 70%),
-                    linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.05));
                 box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
                 outline: none;
             }
+            .portfolio-card--balloon { border-color: rgba(145, 181, 255, 0.36); }
+            .portfolio-card--balloon:hover { box-shadow: 0 16px 34px rgba(79, 125, 243, 0.28); }
 
-            .portfolio-card--balloon {
-                border-color: rgba(145, 181, 255, 0.36);
-            }
-
-            .portfolio-card--balloon:hover {
-                box-shadow: 0 16px 34px rgba(79, 125, 243, 0.28);
-            }
-
-            .portfolio-card--rect .portfolio-media-wrap {
-                width: 100%;
-                height: 146px;
+            .portfolio-media-wrap {
                 overflow: hidden;
                 background: #141c2c;
+                transform: translate3d(calc(var(--px) * 3px), calc(var(--py) * 2px), 6px);
             }
-
-            .portfolio-card--rect .portfolio-image,
-            .portfolio-card--rect .portfolio-no-image {
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                display: block;
-            }
-
-            .portfolio-card--circle {
-                align-items: center;
-                text-align: center;
-                padding-top: 22px;
-            }
-
+            .portfolio-card--rect .portfolio-media-wrap { width: 100%; height: 146px; border-radius: 17px 17px 0 0; }
+            .portfolio-card--circle { align-items: center; text-align: center; padding-top: 22px; }
             .portfolio-card--circle .portfolio-media-wrap {
                 width: 108px;
                 height: 108px;
                 border-radius: 50%;
-                overflow: hidden;
                 flex-shrink: 0;
                 border: 2px solid rgba(157, 187, 255, 0.35);
                 box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-                background: #141c2c;
+                transform: translate3d(calc(var(--px) * 6px), calc(var(--py) * 5px), 38px);
             }
-
-            .portfolio-card--circle .portfolio-image,
-            .portfolio-card--circle .portfolio-no-image {
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                border-radius: 50%;
-                display: block;
+            .portfolio-image,
+            .portfolio-no-image { width: 100%; height: 100%; object-fit: cover; display: block; }
+            .portfolio-image {
+                transform: scale(1.1) translate(calc(var(--px) * -4px), calc(var(--py) * -3px));
+                transition: transform 0.24s ease-out;
+                -webkit-user-drag: none;
             }
-
-            .portfolio-no-image {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 32px;
-                background: linear-gradient(135deg, #1d3557, #101522);
-            }
+            .portfolio-no-image { display: flex; align-items: center; justify-content: center; font-size: 32px; background: linear-gradient(135deg, #1d3557, #101522); }
 
             .portfolio-card-content {
                 padding: 15px 16px 18px;
@@ -639,27 +783,17 @@ export function showWelcomeScreen() {
                 flex-direction: column;
                 flex: 1;
                 width: 100%;
+                transform-style: preserve-3d;
             }
-
             .portfolio-card-top {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 6px;
+                transform: translate3d(calc(var(--px) * 5px), calc(var(--py) * 3px), 22px);
             }
-
-            .portfolio-card--circle .portfolio-card-top {
-                justify-content: center;
-            }
-
-            .portfolio-type {
-                color: #8fb2ff;
-                font-size: 9.5px;
-                letter-spacing: 2px;
-                font-family: 'Orbitron', sans-serif;
-                font-weight: 600;
-            }
-
+            .portfolio-card--circle .portfolio-card-top { justify-content: center; }
+            .portfolio-type { color: #8fb2ff; font-size: 9.5px; letter-spacing: 2px; font-family: 'Orbitron', sans-serif; font-weight: 600; }
             .portfolio-seen-badge {
                 font-size: 9.5px;
                 color: #8ad8b0;
@@ -668,23 +802,22 @@ export function showWelcomeScreen() {
                 padding: 1px 6px;
                 border-radius: 999px;
             }
-
             .portfolio-card-title {
                 font-size: 17px;
                 font-weight: 700;
                 margin: 6px 0 4px;
                 line-height: 1.3;
                 color: #ffffff;
+                transform: translate3d(calc(var(--px) * 8px), calc(var(--py) * 5px), 36px);
             }
-
             .portfolio-description {
                 font-size: 12.5px;
                 color: #9ea9be;
                 line-height: 1.4;
                 min-height: 35px;
                 word-break: break-word;
+                transform: translate3d(calc(var(--px) * 4px), calc(var(--py) * 3px), 14px);
             }
-
             .portfolio-card-footer {
                 margin-top: auto;
                 padding-top: 12px;
@@ -692,21 +825,10 @@ export function showWelcomeScreen() {
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
+                transform: translate3d(calc(var(--px) * 6px), calc(var(--py) * 4px), 28px);
             }
-
-            .portfolio-card--circle .portfolio-card-footer {
-                justify-content: center;
-                flex-wrap: wrap;
-            }
-
-            .portfolio-open {
-                display: inline-block;
-                font-size: 11px;
-                font-weight: 600;
-                color: #b2c9ff;
-                letter-spacing: 1px;
-            }
-
+            .portfolio-card--circle .portfolio-card-footer { justify-content: center; flex-wrap: wrap; }
+            .portfolio-open { display: inline-block; font-size: 11px; font-weight: 600; color: #b2c9ff; letter-spacing: 1px; }
             .portfolio-peek-btn {
                 border: 1px solid rgba(157, 187, 255, 0.25);
                 background: rgba(255, 255, 255, 0.05);
@@ -718,11 +840,7 @@ export function showWelcomeScreen() {
                 cursor: pointer;
                 transition: all 0.2s ease;
             }
-
-            .portfolio-peek-btn:hover {
-                background: rgba(157, 187, 255, 0.2);
-                color: #ffffff;
-            }
+            .portfolio-peek-btn:hover { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
 
             .portfolio-empty-state {
                 display: none;
@@ -734,11 +852,7 @@ export function showWelcomeScreen() {
                 border: 1px dashed rgba(157, 187, 255, 0.25);
                 color: #9ea9be;
             }
-
-            .portfolio-empty-state.is-visible {
-                display: block;
-            }
-
+            .portfolio-empty-state.is-visible { display: block; }
             .portfolio-reset-btn {
                 margin-top: 12px;
                 border: 1px solid rgba(157, 187, 255, 0.4);
@@ -763,11 +877,7 @@ export function showWelcomeScreen() {
                 justify-content: center;
                 padding: 20px;
             }
-
-            .portfolio-modal-backdrop.is-open {
-                display: flex;
-            }
-
+            .portfolio-modal-backdrop.is-open { display: flex; }
             .portfolio-modal {
                 width: 100%;
                 max-width: 440px;
@@ -778,20 +888,8 @@ export function showWelcomeScreen() {
                 padding: 24px;
                 color: #f4f7ff;
             }
-
-            .portfolio-modal-header {
-                display: flex;
-                align-items: flex-start;
-                justify-content: space-between;
-                gap: 12px;
-            }
-
-            .portfolio-modal-title {
-                font-family: 'Orbitron', sans-serif;
-                font-size: 19px;
-                margin: 4px 0 0;
-            }
-
+            .portfolio-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+            .portfolio-modal-title { font-family: 'Orbitron', sans-serif; font-size: 19px; margin: 4px 0 0; }
             .portfolio-modal-close {
                 border: 1px solid rgba(255, 255, 255, 0.16);
                 background: rgba(255, 255, 255, 0.06);
@@ -803,27 +901,9 @@ export function showWelcomeScreen() {
                 cursor: pointer;
                 flex-shrink: 0;
             }
-
-            .portfolio-modal-desc {
-                color: #b7c3d8;
-                font-size: 14px;
-                line-height: 1.5;
-                margin: 14px 0 8px;
-            }
-
-            .portfolio-modal-highlight {
-                color: #8fb2ff;
-                font-size: 13px;
-                line-height: 1.45;
-                margin: 0 0 18px;
-            }
-
-            .portfolio-modal-actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 10px;
-            }
-
+            .portfolio-modal-desc { color: #b7c3d8; font-size: 14px; line-height: 1.5; margin: 14px 0 8px; }
+            .portfolio-modal-highlight { color: #8fb2ff; font-size: 13px; line-height: 1.45; margin: 0 0 18px; }
+            .portfolio-modal-actions { display: flex; flex-wrap: wrap; gap: 10px; }
             .portfolio-action-primary {
                 display: inline-flex;
                 align-items: center;
@@ -839,7 +919,6 @@ export function showWelcomeScreen() {
                 border: none;
                 cursor: pointer;
             }
-
             .portfolio-action-secondary {
                 display: inline-flex;
                 align-items: center;
@@ -865,79 +944,28 @@ export function showWelcomeScreen() {
                 letter-spacing: 1.2px;
                 line-height: 1.7;
             }
+            .portfolio-shortcut-hint { display: block; margin-top: 6px; font-size: 11px; color: #647188; letter-spacing: 0.5px; }
 
-            .portfolio-shortcut-hint {
-                display: block;
-                margin-top: 6px;
-                font-size: 11px;
-                color: #647188;
-                letter-spacing: 0.5px;
+            @media (prefers-reduced-motion: reduce) {
+                .portfolio-card, .portfolio-image { transition: none; }
             }
 
             @media (max-width: 768px) {
-                #portfolio-screen {
-                    padding: 24px 0 44px;
-                }
-
-                .portfolio-container {
-                    padding: 0 18px;
-                }
-
-                .portfolio-header {
-                    margin-bottom: 24px;
-                }
-
-                .portfolio-heading {
-                    margin-top: 16px;
-                }
-
-                .portfolio-controls {
-                    padding: 10px;
-                }
-
-                .portfolio-search,
-                .portfolio-search:focus {
-                    width: 100%;
-                }
-
-                .portfolio-search-wrap {
-                    width: 100%;
-                }
-
-                .portfolio-section {
-                    margin-top: 30px;
-                }
-
-                .portfolio-scroll {
-                    gap: 14px;
-                }
-
-                .portfolio-card {
-                    flex: 0 0 205px;
-                    width: 205px;
-                    border-radius: 16px;
-                }
-
-                .portfolio-card--rect .portfolio-media-wrap {
-                    height: 122px;
-                }
-
-                .portfolio-card--circle {
-                    padding-top: 18px;
-                }
-
-                .portfolio-card--circle .portfolio-media-wrap {
-                    width: 92px;
-                    height: 92px;
-                }
-
-                .portfolio-card-content {
-                    padding: 13px 13px 15px;
-                }
-
-                .portfolio-card-title {
-                    font-size: 15.5px;
-                }
+                #portfolio-screen { padding: 24px 0 44px; }
+                .portfolio-container { padding: 0 18px; }
+                .portfolio-header { margin-bottom: 24px; }
+                .portfolio-heading { margin-top: 16px; }
+                .portfolio-controls { padding: 10px; }
+                .portfolio-search, .portfolio-search:focus { width: 100%; }
+                .portfolio-search-wrap { width: 100%; }
+                .portfolio-section { margin-top: 26px; }
+                .portfolio-ring-stage { height: 335px; perspective: 1000px; }
+                .portfolio-card { border-radius: 16px; }
+                .portfolio-card--rect .portfolio-media-wrap { height: 122px; border-radius: 15px 15px 0 0; }
+                .portfolio-card--circle { padding-top: 18px; }
+                .portfolio-card--circle .portfolio-media-wrap { width: 92px; height: 92px; }
+                .portfolio-card-content { padding: 13px 13px 15px; }
+                .portfolio-card-title { font-size: 15.5px; }
             }
         `;
         document.head.appendChild(style);
@@ -945,7 +973,7 @@ export function showWelcomeScreen() {
         const screen = document.createElement('div');
         screen.id = 'portfolio-screen';
 
-        // Ambient starfield + drifting balloon easter egg
+        // OPTION 1: WebGL canvas behind the UI
         const canvas = document.createElement('canvas');
         canvas.className = 'portfolio-ambient-canvas';
         screen.appendChild(canvas);
@@ -990,7 +1018,7 @@ export function showWelcomeScreen() {
                                 aria-label="Clear search"
                             >×</button>
                         </div>
-                        <div class="portfolio-speed-group" role="group" aria-label="Track drift speed">
+                        <div class="portfolio-speed-group" role="group" aria-label="Ring rotation speed">
                             <button type="button" class="portfolio-speed-btn" data-speed="0.55">Calm</button>
                             <button type="button" class="portfolio-speed-btn is-active" data-speed="1">Drift</button>
                             <button type="button" class="portfolio-speed-btn" data-speed="2.1">Brisk</button>
@@ -1023,45 +1051,52 @@ export function showWelcomeScreen() {
         `;
         screen.appendChild(modalBackdrop);
 
-        const trackControllers = [];
-        const allCardEntries = [];
+        const sections = [];
+        const rings = [];
         let activeGroup = 'all';
         let activeQuery = '';
-        let speedMultiplier = 1;
         let lastFocusedElement = null;
+
+        const emptyState = document.createElement('div');
+        emptyState.className = 'portfolio-empty-state';
+        emptyState.innerHTML = `
+            <div>No matching creations found for your current filter or search.</div>
+            <button type="button" class="portfolio-reset-btn" id="portfolio-reset-all">Reset Filters</button>
+        `;
+
+        /* ---------------- explored counter ---------------- */
 
         function updateDiscoveryCounter() {
             const labelEl = container.querySelector('#portfolio-discovery-text');
-            if (labelEl) {
-                labelEl.textContent = `Explored ${exploredSet.size} of ${totalCreations} creations`;
-            }
+            if (labelEl) labelEl.textContent = `Explored ${exploredSet.size} of ${totalCreations} creations`;
         }
 
-        function markExplored(key, cardEl) {
+        function markExplored(key) {
             if (!key) return;
             exploredSet.add(key);
             updateDiscoveryCounter();
-            cardEl?.querySelectorAll('.portfolio-seen-badge').forEach((badge) => {
-                badge.textContent = 'Explored';
-                badge.hidden = false;
+            screen.querySelectorAll('.portfolio-card').forEach((c) => {
+                if (c.dataset.key === key) c.querySelectorAll('.portfolio-seen-badge').forEach((b) => { b.hidden = false; });
             });
         }
 
+        /* ---------------- exit / modal ---------------- */
+
         async function exitToBalloon() {
             if (isExiting) return;
-            isExiting = true;
+            isExiting = true; // stops the render loop immediately; last frame stays on screen
             closeModal();
-            cleanupFns.forEach((fn) => fn());
             screen.classList.add('is-exiting');
             await new Promise((r) => setTimeout(r, 650));
+            cleanupFns.forEach((fn) => fn());
             screen.remove();
             style.remove();
             resolve('balloon');
         }
 
-        function openModal(project, cardEl, triggerEl) {
+        function openModal(project, triggerEl) {
             lastFocusedElement = triggerEl || document.activeElement;
-            markExplored(`${project.type}:${project.name}`, cardEl);
+            markExplored(`${project.type}:${project.name}`);
 
             modalBackdrop.querySelector('#portfolio-modal-type').textContent = project.type;
             modalBackdrop.querySelector('#portfolio-modal-title').textContent = project.name;
@@ -1123,42 +1158,7 @@ export function showWelcomeScreen() {
             if (e.target === modalBackdrop) closeModal();
         });
 
-        function applyFilters() {
-            const q = activeQuery.trim().toLowerCase();
-            let visibleSections = 0;
-
-            trackControllers.forEach(({ sectionEl, scrollEl, group, cards, statusEl }) => {
-                const groupMatches = activeGroup === 'all' || activeGroup === group;
-                let visibleInSection = 0;
-
-                cards.forEach(({ el, project, isClone }) => {
-                    const textMatch =
-                        !q ||
-                        project.name.toLowerCase().includes(q) ||
-                        project.description.toLowerCase().includes(q) ||
-                        project.type.toLowerCase().includes(q);
-
-                    const showCard = groupMatches && textMatch && (!q || !isClone);
-                    el.classList.toggle('is-filtered-out', !showCard);
-                    if (!isClone && showCard) visibleInSection += 1;
-                });
-
-                const showSection = groupMatches && visibleInSection > 0;
-                sectionEl.classList.toggle('is-hidden', !showSection);
-                if (showSection) visibleSections += 1;
-
-                if (statusEl) {
-                    statusEl.textContent = q
-                        ? `${visibleInSection} match${visibleInSection === 1 ? '' : 'es'}`
-                        : `${cards.filter((c) => !c.isClone).length} items`;
-                }
-
-                scrollEl.scrollLeft = 0;
-                scrollEl._syncScroll?.();
-            });
-
-            emptyState.classList.toggle('is-visible', visibleSections === 0);
-        }
+        /* ---------------- OPTION 2: card with layered depth ---------------- */
 
         function attachCardTilt(cardEl) {
             const onMove = (e) => {
@@ -1166,26 +1166,24 @@ export function showWelcomeScreen() {
                 if (!rect.width || !rect.height) return;
                 const nx = (e.clientX - rect.left) / rect.width;
                 const ny = (e.clientY - rect.top) / rect.height;
-                const tiltY = ((nx - 0.5) * 7).toFixed(2);
-                const tiltX = ((0.5 - ny) * 7).toFixed(2);
-                cardEl.style.setProperty('--tilt-x', `${tiltX}deg`);
-                cardEl.style.setProperty('--tilt-y', `${tiltY}deg`);
+                cardEl.style.setProperty('--tilt-y', `${((nx - 0.5) * 9).toFixed(2)}deg`);
+                cardEl.style.setProperty('--tilt-x', `${((0.5 - ny) * 9).toFixed(2)}deg`);
                 cardEl.style.setProperty('--spot-x', `${(nx * 100).toFixed(1)}%`);
                 cardEl.style.setProperty('--spot-y', `${(ny * 100).toFixed(1)}%`);
+                // -1..1, drives the per-layer parallax offsets
+                cardEl.style.setProperty('--px', ((nx - 0.5) * 2).toFixed(3));
+                cardEl.style.setProperty('--py', ((ny - 0.5) * 2).toFixed(3));
             };
-
             const resetTilt = () => {
-                cardEl.style.setProperty('--tilt-x', '0deg');
-                cardEl.style.setProperty('--tilt-y', '0deg');
-                cardEl.style.setProperty('--spot-x', '50%');
-                cardEl.style.setProperty('--spot-y', '50%');
+                ['--tilt-x', '--tilt-y'].forEach((p) => cardEl.style.setProperty(p, '0deg'));
+                ['--spot-x', '--spot-y'].forEach((p) => cardEl.style.setProperty(p, '50%'));
+                ['--px', '--py'].forEach((p) => cardEl.style.setProperty(p, '0'));
             };
-
             cardEl.addEventListener('pointermove', onMove);
             cardEl.addEventListener('pointerleave', resetTilt);
         }
 
-        function createCardElement(project, isCircle) {
+        function createCardElement(project, isCircle, isClone) {
             const card = document.createElement('a');
             const isBalloon = Boolean(project.enter);
             const exploreKey = `${project.type}:${project.name}`;
@@ -1193,6 +1191,8 @@ export function showWelcomeScreen() {
             card.className = `portfolio-card ${isCircle ? 'portfolio-card--circle' : 'portfolio-card--rect'} ${
                 isBalloon ? 'portfolio-card--balloon' : ''
             }`;
+            card.dataset.key = exploreKey;
+            card.draggable = false;
 
             if (isBalloon) {
                 card.href = '#enter';
@@ -1203,11 +1203,17 @@ export function showWelcomeScreen() {
                 card.rel = 'noopener noreferrer';
             }
 
+            if (isClone) {
+                card.setAttribute('aria-hidden', 'true');
+                card.tabIndex = -1;
+            }
+
             const mediaContent = project.image
                 ? `<img
                     class="portfolio-image"
                     src="${project.image}"
                     alt="${project.name}"
+                    draggable="false"
                     loading="eager"
                     onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: 'portfolio-no-image', textContent: '✉' }))"
                 >`
@@ -1220,7 +1226,7 @@ export function showWelcomeScreen() {
                 <div class="portfolio-card-content">
                     <div class="portfolio-card-top">
                         <span class="portfolio-type">${project.type}</span>
-                        <span class="portfolio-seen-badge" hidden>Explored</span>
+                        <span class="portfolio-seen-badge" ${exploredSet.has(exploreKey) ? '' : 'hidden'}>Explored</span>
                     </div>
                     <div class="portfolio-card-title">${project.name}</div>
                     <div class="portfolio-description">${project.description}</div>
@@ -1228,7 +1234,7 @@ export function showWelcomeScreen() {
                         <span class="portfolio-open">
                             ${isBalloon ? 'ENTER EXPERIENCE ↗' : 'EXPLORE ↗'}
                         </span>
-                        <button type="button" class="portfolio-peek-btn" aria-label="Quick info for ${project.name}">
+                        <button type="button" class="portfolio-peek-btn" aria-label="Quick info for ${project.name}" ${isClone ? 'tabindex="-1"' : ''}>
                             Info
                         </button>
                     </div>
@@ -1236,15 +1242,14 @@ export function showWelcomeScreen() {
             `;
 
             card.addEventListener('click', (event) => {
-                if (event.target.closest('.portfolio-peek-btn')) {
+                const peek = event.target.closest('.portfolio-peek-btn');
+                if (peek) {
                     event.preventDefault();
                     event.stopPropagation();
-                    openModal(project, card, event.target.closest('.portfolio-peek-btn'));
+                    openModal(project, peek);
                     return;
                 }
-
-                markExplored(exploreKey, card);
-
+                markExplored(exploreKey);
                 if (isBalloon) {
                     event.preventDefault();
                     exitToBalloon();
@@ -1252,132 +1257,277 @@ export function showWelcomeScreen() {
             });
 
             if (isBalloon) {
-                card.addEventListener('pointerenter', () => {
-                    screen.style.setProperty('--wind-boost', '2.1');
-                });
-                card.addEventListener('pointerleave', () => {
-                    screen.style.setProperty('--wind-boost', '1');
-                });
+                // Hovering the balloon card whips up the wind in the 3D sky
+                card.addEventListener('pointerenter', () => { shared.wind = 2.4; });
+                card.addEventListener('pointerleave', () => { shared.wind = 1; });
             }
 
             attachCardTilt(card);
             return card;
         }
 
-        function setupAnimatedScroll(scrollEl, baseEntries, direction = 1, baseSpeedPxPerSec = 26) {
-            const prefersReducedMotion =
-                window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        /* ---------------- OPTION 3: ring gallery ---------------- */
 
-            if (baseEntries.length === 0) return;
+        function createRing({ ariaLabel, isCircle, direction }) {
+            const stage = document.createElement('div');
+            stage.className = 'portfolio-ring-stage';
+            stage.setAttribute('role', 'group');
+            stage.setAttribute('aria-label', ariaLabel);
+            const ringEl = document.createElement('div');
+            ringEl.className = 'portfolio-ring';
+            stage.appendChild(ringEl);
 
-            const minTargetWidth = Math.max(window.innerWidth * 2.4, 2400);
-            let safetyCounter = 0;
+            let items = [];
+            let flat = false;
+            let slots = [];
+            let step = 60;
+            let radius = 0;
+            let cardW = 0;
+            let angle = 0;       // degrees
+            let vel = 0;         // extra velocity from drag / wheel (deg/s)
+            let autoCur = 0;     // smoothed auto-rotation (deg/s)
+            let snapTarget = null;
+            let hover = false;
+            let focused = false;
+            let dragging = false;
+            let justDragged = false;
+            let pausedUntil = 0;
+            let visible = true;
 
-            while (scrollEl.scrollWidth < minTargetWidth && safetyCounter < 12) {
-                baseEntries.forEach(({ el, project }) => {
-                    const clone = el.cloneNode(true);
-                    clone.setAttribute('aria-hidden', 'true');
-                    clone.addEventListener('click', (e) => {
-                        if (e.target.closest('.portfolio-peek-btn')) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            openModal(project, el, e.target.closest('.portfolio-peek-btn'));
-                            return;
-                        }
-                        markExplored(`${project.type}:${project.name}`, el);
-                        if (project.enter) {
-                            e.preventDefault();
-                            exitToBalloon();
-                        }
-                    });
-                    if (project.enter) {
-                        clone.addEventListener('pointerenter', () => {
-                            screen.style.setProperty('--wind-boost', '2.1');
-                        });
-                        clone.addEventListener('pointerleave', () => {
-                            screen.style.setProperty('--wind-boost', '1');
-                        });
+            const makeSlot = () => {
+                const slot = document.createElement('div');
+                slot.className = 'portfolio-ring-slot';
+                slot.style.width = `${cardW}px`;
+                return slot;
+            };
+
+            function updateFacing() {
+                for (const s of slots) {
+                    const c = Math.cos(((s.angle + angle) * Math.PI) / 180);
+                    const on = c > 0.3;
+                    if (s.on !== on) {
+                        s.on = on;
+                        s.el.style.pointerEvents = on ? 'auto' : 'none';
                     }
-                    attachCardTilt(clone);
-                    scrollEl.appendChild(clone);
-                    allCardEntries.push({ el: clone, project, isClone: true });
-                });
-                safetyCounter += 1;
+                }
             }
 
-            if (prefersReducedMotion) return;
+            function paint() {
+                if (flat) return;
+                ringEl.style.transform = `translateZ(${-radius}px) rotateY(${angle}deg)`;
+                updateFacing();
+            }
 
-            let isPaused = false;
-            let rafId = null;
-            let lastTime = null;
-            let exactScroll = scrollEl.scrollLeft;
+            function build() {
+                ringEl.textContent = '';
+                slots = [];
+                stage.classList.toggle('is-flat', flat);
+                angle = 0;
+                vel = 0;
+                autoCur = 0;
+                snapTarget = null;
+                cardW = getCardWidth();
+                if (!items.length) return;
 
-            const pause = () => {
-                isPaused = true;
-            };
-            const resume = () => {
-                exactScroll = scrollEl.scrollLeft;
-                isPaused = false;
-                lastTime = null;
-            };
-            const syncScroll = () => {
-                exactScroll = scrollEl.scrollLeft;
-                lastTime = null;
-            };
-
-            scrollEl._pauseAutoScroll = pause;
-            scrollEl._resumeAutoScroll = resume;
-            scrollEl._syncScroll = syncScroll;
-
-            scrollEl.addEventListener('pointerenter', pause);
-            scrollEl.addEventListener('pointerleave', resume);
-            scrollEl.addEventListener('touchstart', pause, { passive: true });
-            scrollEl.addEventListener('touchend', () => setTimeout(resume, 1000), { passive: true });
-            scrollEl.addEventListener('focusin', pause);
-            scrollEl.addEventListener('focusout', resume);
-
-            const step = (timestamp) => {
-                if (isExiting) return;
-                if (lastTime === null) lastTime = timestamp;
-                const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
-                lastTime = timestamp;
-
-                const loopSpan = scrollEl.scrollWidth / 2;
-                const effectiveSpeed = baseSpeedPxPerSec * speedMultiplier;
-
-                if (!isPaused && effectiveSpeed > 0 && loopSpan > 0 && !activeQuery.trim()) {
-                    if (Math.abs(scrollEl.scrollLeft - exactScroll) > 3) {
-                        exactScroll = scrollEl.scrollLeft;
-                    }
-
-                    exactScroll += direction * effectiveSpeed * dt;
-
-                    if (direction > 0 && exactScroll >= loopSpan) {
-                        exactScroll -= loopSpan;
-                    } else if (direction < 0 && exactScroll <= 0) {
-                        exactScroll += loopSpan;
-                    }
-
-                    scrollEl.scrollLeft = exactScroll;
+                if (flat) {
+                    items.forEach((p) => {
+                        const slot = makeSlot();
+                        slot.appendChild(createCardElement(p, isCircle, false));
+                        ringEl.appendChild(slot);
+                    });
+                    ringEl.style.transform = '';
+                    return;
                 }
 
-                rafId = requestAnimationFrame(step);
-            };
+                const count = items.length;
+                const n = Math.max(count, MIN_SLOTS);
+                step = 360 / n;
+                radius = Math.round((cardW + RING_GAP) / 2 / Math.tan(Math.PI / n));
 
-            rafId = requestAnimationFrame(step);
+                for (let i = 0; i < n; i += 1) {
+                    const slot = makeSlot();
+                    slot.style.marginLeft = `${-cardW / 2}px`;
+                    slot.style.transform = `rotateY(${i * step}deg) translateZ(${radius}px)`;
+                    slot.appendChild(createCardElement(items[i % count], isCircle, i >= count));
+                    ringEl.appendChild(slot);
+                    slots.push({ el: slot, angle: i * step, on: undefined });
+                }
+                paint();
+            }
 
-            cleanupFns.push(() => {
-                if (rafId) cancelAnimationFrame(rafId);
-                scrollEl.removeEventListener('pointerenter', pause);
-                scrollEl.removeEventListener('pointerleave', resume);
-                scrollEl.removeEventListener('touchstart', pause);
-                scrollEl.removeEventListener('focusin', pause);
-                scrollEl.removeEventListener('focusout', resume);
+            function setItems(list, flatMode) {
+                items = list;
+                flat = flatMode;
+                build();
+            }
+
+            function relayout() {
+                if (getCardWidth() === cardW) return;
+                const keep = angle;
+                build();
+                angle = keep;
+                paint();
+            }
+
+            function nudge(dir) {
+                if (flat || !slots.length) return;
+                vel = 0;
+                snapTarget = (Math.round((snapTarget ?? angle) / step) - dir) * step;
+                pausedUntil = performance.now() + 2200;
+            }
+
+            function update(dt) {
+                if (flat || !visible || !slots.length || dragging) return;
+
+                if (snapTarget !== null) {
+                    angle += (snapTarget - angle) * Math.min(1, dt * 7);
+                    if (Math.abs(snapTarget - angle) < 0.05) {
+                        angle = snapTarget;
+                        snapTarget = null;
+                    }
+                } else {
+                    const idle = !hover && !focused && performance.now() >= pausedUntil;
+                    const target = idle && !prefersReduced ? direction * AUTO_DEG_PER_SEC * shared.speed : 0;
+                    autoCur += (target - autoCur) * Math.min(1, dt * 3);
+                    angle += (autoCur + vel) * dt;
+                    vel *= Math.exp(-3 * dt);
+                    if (Math.abs(vel) < 0.05) vel = 0;
+                }
+                paint();
+            }
+
+            // ---- pointer: drag to spin
+            let pid = null;
+            let startX = 0;
+            let lastX = 0;
+            let lastT = 0;
+            let moved = false;
+            let dragVel = 0;
+
+            stage.addEventListener('pointerdown', (e) => {
+                if (flat || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                pid = e.pointerId;
+                startX = lastX = e.clientX;
+                lastT = performance.now();
+                moved = false;
+                justDragged = false;
+                dragVel = 0;
             });
+
+            stage.addEventListener('pointermove', (e) => {
+                if (pid !== e.pointerId) return;
+                if (!moved && Math.abs(e.clientX - startX) > 6) {
+                    moved = true;
+                    dragging = true;
+                    snapTarget = null;
+                    stage.setPointerCapture?.(pid);
+                    stage.classList.add('is-dragging');
+                }
+                if (!moved) return;
+                const now = performance.now();
+                const dtS = Math.max((now - lastT) / 1000, 0.001);
+                const dDeg = (e.clientX - lastX) * (180 / (Math.PI * Math.max(radius, 1)));
+                angle += dDeg;
+                dragVel = dragVel * 0.6 + (dDeg / dtS) * 0.4;
+                lastX = e.clientX;
+                lastT = now;
+                paint();
+            });
+
+            const endDrag = (e) => {
+                if (pid !== e.pointerId) return;
+                pid = null;
+                if (moved) {
+                    dragging = false;
+                    vel = clamp(dragVel, -420, 420);
+                    autoCur = 0;
+                    pausedUntil = performance.now() + 1400;
+                    justDragged = true;
+                    setTimeout(() => { justDragged = false; }, 60);
+                    stage.classList.remove('is-dragging');
+                }
+            };
+            stage.addEventListener('pointerup', endDrag);
+            stage.addEventListener('pointercancel', endDrag);
+
+            // A drag must never count as a click on a card
+            stage.addEventListener('click', (e) => {
+                if (justDragged) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    justDragged = false;
+                }
+            }, true);
+
+            stage.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
+            stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover = false; });
+
+            // ---- horizontal wheel / shift+wheel spins; plain vertical wheel still scrolls the page
+            stage.addEventListener('wheel', (e) => {
+                if (flat) return;
+                const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+                if (!d) return;
+                e.preventDefault();
+                snapTarget = null;
+                vel = clamp(vel - d * 0.6, -320, 320);
+            }, { passive: false });
+
+            // ---- keyboard focus brings that card to the front
+            stage.addEventListener('focusin', (e) => {
+                focused = true;
+                const slotEl = e.target.closest('.portfolio-ring-slot');
+                const s = slots.find((x) => x.el === slotEl);
+                if (!s || flat) return;
+                const k = Math.round((angle + s.angle) / 360);
+                snapTarget = 360 * k - s.angle;
+            });
+            stage.addEventListener('focusout', () => { focused = false; });
+
+            return {
+                stage,
+                setItems,
+                relayout,
+                update,
+                nudge,
+                setVisible(v) { visible = v; }
+            };
         }
 
+        /* ---------------- filters ---------------- */
+
+        function applyFilters() {
+            const q = activeQuery.trim().toLowerCase();
+            let visibleSections = 0;
+
+            sections.forEach((s) => {
+                const groupMatches = activeGroup === 'all' || activeGroup === s.group;
+                const matches = !q
+                    ? s.items
+                    : s.items.filter((p) =>
+                        [p.name, p.description, p.type].some((t) => t.toLowerCase().includes(q))
+                    );
+
+                if (s.lastQuery !== q) {
+                    s.ring.setItems(matches, Boolean(q));
+                    s.lastQuery = q;
+                }
+
+                const showSection = groupMatches && matches.length > 0;
+                s.sectionEl.classList.toggle('is-hidden', !showSection);
+                if (showSection) visibleSections += 1;
+
+                s.statusEl.textContent = q
+                    ? `${matches.length} match${matches.length === 1 ? '' : 'es'}`
+                    : `${s.items.length} items`;
+            });
+
+            emptyState.classList.toggle('is-visible', visibleSections === 0);
+        }
+
+        /* ---------------- build sections ---------------- */
+
         projects.forEach((section, index) => {
-            const isCircle = section.category !== "Games & Web Applications";
+            const isCircle = section.category !== 'Games & Web Applications';
 
             const sectionElement = document.createElement('section');
             sectionElement.className = 'portfolio-section';
@@ -1405,80 +1555,70 @@ export function showWelcomeScreen() {
             const prevBtn = document.createElement('button');
             prevBtn.type = 'button';
             prevBtn.className = 'portfolio-nav-btn';
-            prevBtn.setAttribute('aria-label', `Scroll ${section.category} left`);
+            prevBtn.setAttribute('aria-label', `Rotate ${section.category} left`);
             prevBtn.textContent = '‹';
 
             const nextBtn = document.createElement('button');
             nextBtn.type = 'button';
             nextBtn.className = 'portfolio-nav-btn';
-            nextBtn.setAttribute('aria-label', `Scroll ${section.category} right`);
+            nextBtn.setAttribute('aria-label', `Rotate ${section.category} right`);
             nextBtn.textContent = '›';
 
             navGroup.appendChild(prevBtn);
             navGroup.appendChild(nextBtn);
-
             header.appendChild(titleWrap);
             header.appendChild(navGroup);
 
-            const scroll = document.createElement('div');
-            scroll.className = 'portfolio-scroll';
-
-            const baseEntries = section.items.map((project) => {
-                const el = createCardElement(project, isCircle);
-                scroll.appendChild(el);
-                const entry = { el, project, isClone: false };
-                allCardEntries.push(entry);
-                return entry;
+            const ring = createRing({
+                ariaLabel: `${section.category} gallery`,
+                isCircle,
+                direction: index % 2 === 0 ? 1 : -1
             });
+            ring.setItems(section.items, false);
+            rings.push(ring);
 
-            const nudgeScroll = (delta) => {
-                scroll._pauseAutoScroll?.();
-                scroll.scrollBy({
-                    left: delta,
-                    behavior: 'smooth'
-                });
-                setTimeout(() => {
-                    scroll._resumeAutoScroll?.();
-                }, 700);
-            };
-
-            prevBtn.addEventListener('click', () => nudgeScroll(-320));
-            nextBtn.addEventListener('click', () => nudgeScroll(320));
+            prevBtn.addEventListener('click', () => ring.nudge(-1));
+            nextBtn.addEventListener('click', () => ring.nudge(1));
 
             sectionElement.appendChild(header);
-            sectionElement.appendChild(scroll);
+            sectionElement.appendChild(ring.stage);
             container.appendChild(sectionElement);
 
-            const dir = index % 2 === 0 ? 1 : -1;
-            setupAnimatedScroll(scroll, baseEntries, dir, 26);
-
-            const sectionCards = allCardEntries.filter((c) =>
-                section.items.some((p) => p.name === c.project.name && p.type === c.project.type)
-            );
-            trackControllers.push({
+            sections.push({
                 sectionEl: sectionElement,
-                scrollEl: scroll,
                 group: section.group,
-                cards: sectionCards,
-                statusEl
+                items: section.items,
+                ring,
+                statusEl,
+                lastQuery: ''
             });
         });
 
-        // Empty state for filter/search
-        const emptyState = document.createElement('div');
-        emptyState.className = 'portfolio-empty-state';
-        emptyState.innerHTML = `
-            <div>No matching creations found for your current filter or search.</div>
-            <button type="button" class="portfolio-reset-btn" id="portfolio-reset-all">Reset Filters</button>
-        `;
         container.appendChild(emptyState);
+
+        // Only animate rings that are on screen
+        if ('IntersectionObserver' in window) {
+            const byStage = new Map(sections.map((s) => [s.ring.stage, s.ring]));
+            const io = new IntersectionObserver(
+                (entries) => entries.forEach((en) => byStage.get(en.target)?.setVisible(en.isIntersecting)),
+                { root: screen, rootMargin: '120px' }
+            );
+            byStage.forEach((_, stage) => io.observe(stage));
+            cleanupFns.push(() => io.disconnect());
+        }
+
+        const onResize = () => sections.forEach((s) => s.ring.relayout());
+        window.addEventListener('resize', onResize);
+        cleanupFns.push(() => window.removeEventListener('resize', onResize));
+
+        /* ---------------- controls ---------------- */
 
         emptyState.querySelector('#portfolio-reset-all')?.addEventListener('click', () => {
             activeGroup = 'all';
             activeQuery = '';
-            const searchInput = container.querySelector('#portfolio-search-input');
+            const input = container.querySelector('#portfolio-search-input');
             const clearBtn = container.querySelector('#portfolio-clear-search');
-            if (searchInput) searchInput.value = '';
+            if (input) input.value = '';
             clearBtn?.classList.remove('is-visible');
             container.querySelectorAll('.portfolio-filter-btn').forEach((btn) => {
                 btn.classList.toggle('is-active', btn.dataset.group === 'all');
@@ -1486,7 +1626,6 @@ export function showWelcomeScreen() {
             applyFilters();
         });
 
-        // Filter & search bindings
         container.querySelectorAll('.portfolio-filter-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 activeGroup = btn.dataset.group || 'all';
@@ -1517,24 +1656,64 @@ export function showWelcomeScreen() {
 
         container.querySelectorAll('.portfolio-speed-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                speedMultiplier = Number(btn.dataset.speed ?? 1);
+                shared.speed = Number(btn.dataset.speed ?? 1);
                 container.querySelectorAll('.portfolio-speed-btn').forEach((b) => {
                     b.classList.toggle('is-active', b === btn);
                 });
             });
         });
 
-        // Pointer ambient glow
+        /* ---------------- pointer / scroll / gyro inputs ---------------- */
+
         const handleScreenPointerMove = (e) => {
-            const x = ((e.clientX / window.innerWidth) * 100).toFixed(1);
-            const y = ((e.clientY / window.innerHeight) * 100).toFixed(1);
-            screen.style.setProperty('--glow-x', `${x}%`);
-            screen.style.setProperty('--glow-y', `${y}%`);
+            const nx = e.clientX / window.innerWidth;
+            const ny = e.clientY / window.innerHeight;
+            screen.style.setProperty('--glow-x', `${(nx * 100).toFixed(1)}%`);
+            screen.style.setProperty('--glow-y', `${(ny * 100).toFixed(1)}%`);
+            shared.mx = (nx - 0.5) * 2;
+            shared.my = -(ny - 0.5) * 2;
         };
         screen.addEventListener('pointermove', handleScreenPointerMove, { passive: true });
         cleanupFns.push(() => screen.removeEventListener('pointermove', handleScreenPointerMove));
 
-        // Keyboard shortcuts (/ for search, Esc to close modal or clear search)
+        const handleScroll = () => { shared.scroll = screen.scrollTop; };
+        screen.addEventListener('scroll', handleScroll, { passive: true });
+        cleanupFns.push(() => screen.removeEventListener('scroll', handleScroll));
+
+        // Phones: tilt the device to tilt the cards and shift the 3D sky.
+        // iOS needs a permission prompt triggered by a tap.
+        let gyroOn = false;
+        const onOrient = (e) => {
+            if (e.gamma == null) return;
+            const gx = clamp(e.gamma / 30, -1, 1);
+            const gy = clamp(((e.beta || 0) - 45) / 30, -1, 1);
+            shared.mx = gx;
+            shared.my = -gy;
+            screen.style.setProperty('--gyro-y', `${(gx * 5).toFixed(2)}deg`);
+            screen.style.setProperty('--gyro-x', `${(-gy * 5).toFixed(2)}deg`);
+        };
+        const enableGyro = async () => {
+            if (gyroOn || prefersReduced || typeof DeviceOrientationEvent === 'undefined') return;
+            gyroOn = true;
+            try {
+                if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    const res = await DeviceOrientationEvent.requestPermission();
+                    if (res !== 'granted') return;
+                }
+                window.addEventListener('deviceorientation', onOrient);
+                cleanupFns.push(() => window.removeEventListener('deviceorientation', onOrient));
+            } catch {
+                /* permission denied or unsupported: cards still tilt by touch */
+            }
+        };
+        const onFirstTap = () => {
+            if (window.matchMedia('(pointer: coarse)').matches) enableGyro();
+        };
+        screen.addEventListener('click', onFirstTap);
+        cleanupFns.push(() => screen.removeEventListener('click', onFirstTap));
+
+        /* ---------------- keyboard shortcuts ---------------- */
+
         const handleKeyDown = (e) => {
             if (isExiting) return;
             if (e.key === 'Escape') {
@@ -1559,94 +1738,7 @@ export function showWelcomeScreen() {
         document.addEventListener('keydown', handleKeyDown);
         cleanupFns.push(() => document.removeEventListener('keydown', handleKeyDown));
 
-        // Ambient starfield + drifting balloon silhouette
-        const ctx = canvas.getContext('2d');
-        let ambientRaf = null;
-        const stars = [];
-        const balloonMote = {
-            xRatio: 0.82,
-            yRatio: 0.24,
-            phase: 0
-        };
-
-        const resizeCanvas = () => {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-            if (stars.length === 0) {
-                const count = Math.min(70, Math.floor((canvas.width * canvas.height) / 22000));
-                for (let i = 0; i < count; i += 1) {
-                    stars.push({
-                        x: Math.random() * canvas.width,
-                        y: Math.random() * canvas.height,
-                        r: 0.6 + Math.random() * 1.4,
-                        vx: -(0.12 + Math.random() * 0.28),
-                        vy: (Math.random() - 0.5) * 0.1,
-                        alpha: 0.2 + Math.random() * 0.45
-                    });
-                }
-            }
-        };
-        resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
-        cleanupFns.push(() => window.removeEventListener('resize', resizeCanvas));
-
-        const prefersReduced =
-            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        if (ctx && !prefersReduced) {
-            let prevT = null;
-            const renderAmbient = (t) => {
-                if (isExiting) return;
-                if (prevT === null) prevT = t;
-                const dt = Math.min((t - prevT) / 1000, 0.1);
-                prevT = t;
-
-                const boost = Number(getComputedStyle(screen).getPropertyValue('--wind-boost')) || 1;
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-                stars.forEach((s) => {
-                    s.x += s.vx * boost * (dt * 60);
-                    s.y += s.vy * (dt * 60);
-                    if (s.x < -4) s.x = canvas.width + 4;
-                    if (s.y < -4) s.y = canvas.height + 4;
-                    if (s.y > canvas.height + 4) s.y = -4;
-
-                    ctx.beginPath();
-                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(182, 206, 255, ${s.alpha})`;
-                    ctx.fill();
-                });
-
-                // Subtle drifting balloon silhouette
-                balloonMote.phase += dt * 1.1 * boost;
-                balloonMote.xRatio -= dt * 0.006 * boost;
-                if (balloonMote.xRatio < -0.06) balloonMote.xRatio = 1.06;
-
-                const bx = balloonMote.xRatio * canvas.width;
-                const by = balloonMote.yRatio * canvas.height + Math.sin(balloonMote.phase) * 10;
-
-                ctx.save();
-                ctx.translate(bx, by);
-                ctx.fillStyle = 'rgba(157, 187, 255, 0.14)';
-                ctx.beginPath();
-                ctx.ellipse(0, 0, 11, 14, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillRect(-3, 17, 6, 4);
-                ctx.strokeStyle = 'rgba(157, 187, 255, 0.12)';
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.moveTo(0, 14);
-                ctx.lineTo(0, 17);
-                ctx.stroke();
-                ctx.restore();
-
-                ambientRaf = requestAnimationFrame(renderAmbient);
-            };
-            ambientRaf = requestAnimationFrame(renderAmbient);
-            cleanupFns.push(() => {
-                if (ambientRaf) cancelAnimationFrame(ambientRaf);
-            });
-        }
+        /* ---------------- footer + mount ---------------- */
 
         const footer = document.createElement('footer');
         footer.className = 'portfolio-footer';
@@ -1654,11 +1746,31 @@ export function showWelcomeScreen() {
             MADE WITH CURIOSITY &amp; CREATIVITY
             <br>
             © ${new Date().getFullYear()} SHAMIR ASHRAF
-            <span class="portfolio-shortcut-hint">Tip: Press / to search · Esc to close preview · Click Info for quick details</span>
+            <span class="portfolio-shortcut-hint">Tip: Drag a ring to spin it · Press / to search · Esc to close preview · Click Info for quick details</span>
         `;
-
         container.appendChild(footer);
         screen.appendChild(container);
         document.body.appendChild(screen);
+
+        /* ---------------- backdrop + master loop ---------------- */
+
+        // Created after mounting so the canvas has real dimensions
+        const backdrop = createBackdrop(canvas, shared, { reduced: prefersReduced, lowPower });
+        if (!backdrop) canvas.remove();
+        else cleanupFns.push(() => backdrop.dispose());
+
+        let rafId = null;
+        let lastT = null;
+        const frame = (t) => {
+            if (isExiting) return;
+            if (lastT === null) lastT = t;
+            const dt = Math.min((t - lastT) / 1000, 0.1);
+            lastT = t;
+            rings.forEach((r) => r.update(dt));
+            backdrop?.update(dt);
+            rafId = requestAnimationFrame(frame);
+        };
+        rafId = requestAnimationFrame(frame);
+        cleanupFns.push(() => { if (rafId) cancelAnimationFrame(rafId); });
     });
 }
