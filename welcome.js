@@ -8,7 +8,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const MIN_SLOTS = 6;     // a ring always has at least this many slots (short lists repeat)
 const RING_GAP = 36;     // px between cards on the ring
 const AUTO_DEG_PER_SEC = 7;
-const getCardWidth = () => (window.innerWidth <= 768 ? 205 : 250);
+const isMobile = () => window.innerWidth <= 768;
+const getCardWidth = () => (isMobile() ? 205 : 250);
 
 function radialTexture(stops, size = 128) {
     const c = document.createElement('canvas');
@@ -822,8 +823,13 @@ export function showWelcomeScreen() {
             .portfolio-drum-side:active { transform: scale(0.94); }
             .portfolio-drum-side.is-left { left: 14px; }
             .portfolio-drum-side.is-right { right: 14px; }
-            @media (max-width: 900px) {
-                .portfolio-drum-wrap { padding: 0; }
+            @media (max-width: 768px) {
+                .portfolio-drum-wrap { padding: 0 24px; margin-top: 26px; }
+                .portfolio-drum-stage { perspective: 1300px; }
+                .portfolio-drum-row { padding: 10px 12px 0; border-radius: 18px; }
+                .portfolio-drum-head { margin-bottom: 10px; }
+                .portfolio-drum-nav { right: 1px; gap: 8px; }
+                .portfolio-drum-btn { width: 24px; height: 24px; }
                 .portfolio-drum-side { width: 34px; height: 34px; font-size: 20px; }
                 .portfolio-drum-side.is-left { left: 4px; }
                 .portfolio-drum-side.is-right { right: 4px; }
@@ -1612,7 +1618,7 @@ export function showWelcomeScreen() {
         /* ---------------- vertical drum: one row per category ---------------- */
 
         function createDrum() {
-            const ROW_H = 384;
+            let ROW_H = 384; // set per screen size in setRows
             const ROW_GAP = 28;
             const DRUM_MIN = 5;      // fewer rows than this render as a plain stack
             const AUTO_SECONDS = 6;  // idle time before advancing to the next row
@@ -1702,7 +1708,7 @@ export function showWelcomeScreen() {
             }
 
             function setRows(data) {
-                const newKey = `${activeQuery.trim() ? 'q' : ''}${canDrum() ? 'd' : 'm'}|` + data.map((r) => `${r.category}:${r.items.length}`).join('|');
+                const newKey = `${activeQuery.trim() ? 'q' : ''}${isMobile() ? 'm' : 'd'}|` + data.map((r) => `${r.category}:${r.items.length}`).join('|');
                 if (newKey === key) return;
                 key = newKey;
 
@@ -1711,7 +1717,7 @@ export function showWelcomeScreen() {
                 rows = [];
                 dots = [];
                 n = data.length;
-                flat = n < DRUM_MIN || !canDrum(); // small screens get a plain stack of rows
+                flat = n < DRUM_MIN; // too few categories for a drum: plain stack
                 angle = 0;
                 vel = 0;
                 snapTarget = null;
@@ -1722,6 +1728,10 @@ export function showWelcomeScreen() {
                 if (!n) return;
 
                 const searching = Boolean(activeQuery.trim());
+                const mobile = isMobile();
+                ROW_H = mobile ? 340 : 384;
+                const ringH = mobile ? 284 : 322;
+                stage.style.height = flat ? '' : `${Math.round(ROW_H * 1.67)}px`;
                 step = 360 / n;
                 radius = flat ? 0 : Math.round((ROW_H + ROW_GAP) / 2 / Math.tan(Math.PI / n));
 
@@ -1749,6 +1759,11 @@ export function showWelcomeScreen() {
                     });
                     const ringFlat = flat && searching;
                     ring.setItems(r.items, ringFlat);
+                    if (!ringFlat) ring.stage.style.height = `${ringH}px`;
+                    if (!flat) {
+                        row.style.height = `${ROW_H}px`;
+                        row.style.marginTop = `${-ROW_H / 2}px`;
+                    }
 
                     row.appendChild(head);
                     row.appendChild(ring.stage);
@@ -1757,6 +1772,7 @@ export function showWelcomeScreen() {
                             const b = document.createElement('button');
                             b.type = 'button';
                             b.className = `portfolio-drum-side ${cls}`;
+                            b.style.top = `${mobile ? 176 : 196}px`;
                             b.textContent = glyph;
                             b.setAttribute('aria-label', `Rotate ${r.category} ${side}`);
                             b.addEventListener('click', () => ring.nudge(dir));
@@ -1920,8 +1936,6 @@ export function showWelcomeScreen() {
 
         /* ---------------- filters ---------------- */
 
-        const canDrum = () => window.innerWidth > 900;
-
         function applyFilters() {
             const q = activeQuery.trim().toLowerCase();
             let visibleSections = 0;
@@ -1961,9 +1975,9 @@ export function showWelcomeScreen() {
         applyFilters();
 
         // Rebuild only when the layout mode or card size actually changes
-        let layoutSig = `${canDrum()}:${getCardWidth()}`;
+        let layoutSig = getCardWidth();
         const onResize = () => {
-            const sig = `${canDrum()}:${getCardWidth()}`;
+            const sig = getCardWidth();
             if (sig === layoutSig) return;
             layoutSig = sig;
             drum.invalidate();
