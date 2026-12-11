@@ -742,11 +742,11 @@ export function showWelcomeScreen() {
                 perspective: 1300px;
                 perspective-origin: 50% 40%;
                 touch-action: pan-y;
-                cursor: grab;
+                cursor: default;
                 user-select: none;
                 -webkit-user-select: none;
             }
-            .portfolio-ring-stage.is-dragging { cursor: grabbing; }
+            .portfolio-ring-stage.is-dragging { cursor: default; }
             .portfolio-ring { position: absolute; inset: 0; transform-style: preserve-3d; }
             .portfolio-ring-slot { position: absolute; top: 14px; left: 50%; transform-style: preserve-3d; }
             .portfolio-ring-slot, .portfolio-ring-slot * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -766,13 +766,13 @@ export function showWelcomeScreen() {
                 perspective-origin: 50% 50%;
                 overflow: hidden;
                 touch-action: pan-x;
-                cursor: grab;
+                cursor: default;
                 user-select: none;
                 -webkit-user-select: none;
                 -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
                 mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
             }
-            .portfolio-drum-stage.is-dragging { cursor: grabbing; }
+            .portfolio-drum-stage.is-dragging { cursor: default; }
             .portfolio-drum { position: absolute; inset: 0; transform-style: preserve-3d; }
             .portfolio-drum-row {
                 position: absolute;
@@ -901,9 +901,9 @@ export function showWelcomeScreen() {
                 transform: rotateX(calc(var(--tilt-x) + var(--gyro-x))) rotateY(calc(var(--tilt-y) + var(--gyro-y))) translateY(0) translateZ(0);
                 transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
             }
+            .portfolio-card, .portfolio-card * { cursor: pointer; }
             .portfolio-card:hover,
             .portfolio-card:focus-visible {
-                transform: rotateX(calc(var(--tilt-x) + var(--gyro-x))) rotateY(calc(var(--tilt-y) + var(--gyro-y))) translateY(-6px) translateZ(18px);
                 border-color: rgba(145, 181, 255, 0.65);
                 box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
                 outline: none;
