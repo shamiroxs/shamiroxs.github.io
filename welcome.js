@@ -663,8 +663,19 @@ export function showWelcomeScreen() {
             }
             .portfolio-speed-btn.is-active { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
 
-            .portfolio-section { margin-top: 36px; }
+            .portfolio-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 40px 28px;
+                margin-top: 36px;
+            }
+            .portfolio-section { min-width: 0; }
+            .portfolio-section.is-wide { grid-column: 1 / -1; }
             .portfolio-section.is-hidden { display: none; }
+            @media (max-width: 980px) {
+                .portfolio-grid { grid-template-columns: minmax(0, 1fr); }
+                .portfolio-section.is-wide { grid-column: auto; }
+            }
             .portfolio-section-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
             .portfolio-section-meta { display: inline-flex; align-items: center; gap: 10px; }
             .portfolio-status-tag {
@@ -958,7 +969,7 @@ export function showWelcomeScreen() {
                 .portfolio-controls { padding: 10px; }
                 .portfolio-search, .portfolio-search:focus { width: 100%; }
                 .portfolio-search-wrap { width: 100%; }
-                .portfolio-section { margin-top: 26px; }
+                .portfolio-grid { margin-top: 26px; gap: 28px; }
                 .portfolio-ring-stage { height: 335px; perspective: 1000px; }
                 .portfolio-card { border-radius: 16px; }
                 .portfolio-card--rect .portfolio-media-wrap { height: 122px; border-radius: 15px 15px 0 0; }
@@ -1050,6 +1061,9 @@ export function showWelcomeScreen() {
             </div>
         `;
         screen.appendChild(modalBackdrop);
+
+        const grid = document.createElement('div');
+        grid.className = 'portfolio-grid';
 
         const sections = [];
         const rings = [];
@@ -1521,6 +1535,11 @@ export function showWelcomeScreen() {
                     : `${s.items.length} items`;
             });
 
+            // With an odd number of visible rings, the last one spans the full row
+            const shown = sections.filter((s) => !s.sectionEl.classList.contains('is-hidden'));
+            sections.forEach((s) => s.sectionEl.classList.remove('is-wide'));
+            if (shown.length % 2 === 1) shown[shown.length - 1].sectionEl.classList.add('is-wide');
+
             emptyState.classList.toggle('is-visible', visibleSections === 0);
         }
 
@@ -1582,7 +1601,7 @@ export function showWelcomeScreen() {
 
             sectionElement.appendChild(header);
             sectionElement.appendChild(ring.stage);
-            container.appendChild(sectionElement);
+            grid.appendChild(sectionElement);
 
             sections.push({
                 sectionEl: sectionElement,
@@ -1594,6 +1613,7 @@ export function showWelcomeScreen() {
             });
         });
 
+        container.appendChild(grid);
         container.appendChild(emptyState);
 
         // Only animate rings that are on screen
