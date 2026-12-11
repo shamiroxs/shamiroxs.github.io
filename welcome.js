@@ -649,8 +649,7 @@ export function showWelcomeScreen() {
                 background: rgba(7, 10, 17, 0.65);
                 border: 1px solid rgba(255, 255, 255, 0.08);
             }
-            .portfolio-speed-btn,
-            .portfolio-view-btn {
+            .portfolio-speed-btn {
                 border: none;
                 background: transparent;
                 color: #9aa7be;
@@ -662,22 +661,8 @@ export function showWelcomeScreen() {
                 cursor: pointer;
                 transition: all 0.2s ease;
             }
-            .portfolio-speed-btn.is-active,
-            .portfolio-view-btn.is-active { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
+            .portfolio-speed-btn.is-active { background: rgba(157, 187, 255, 0.2); color: #ffffff; }
 
-            .portfolio-grid {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 40px 28px;
-                margin-top: 36px;
-            }
-            .portfolio-section { min-width: 0; }
-            .portfolio-section.is-wide { grid-column: 1 / -1; }
-            .portfolio-section.is-hidden { display: none; }
-            @media (max-width: 980px) {
-                .portfolio-grid { grid-template-columns: minmax(0, 1fr); }
-                .portfolio-section.is-wide { grid-column: auto; }
-            }
             .portfolio-section-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
             .portfolio-section-meta { display: inline-flex; align-items: center; gap: 10px; }
             .portfolio-status-tag {
@@ -811,8 +796,37 @@ export function showWelcomeScreen() {
             .portfolio-drum-btn.is-dot { width: 11px; height: 11px; border: none; background: rgba(157, 187, 255, 0.28); }
             .portfolio-drum-btn.is-dot::before { content: ''; position: absolute; inset: -8px; }
             .portfolio-drum-btn.is-dot.is-active { background: #9dbbff; box-shadow: 0 0 10px #7aa6ff; transform: scale(1.3); }
+            .portfolio-drum-wrap { padding: 0 44px; }
+
+            /* Per-row prev/next buttons for the ring, on each side of the drum */
+            .portfolio-drum-side {
+                position: absolute;
+                top: 196px;
+                z-index: 4;
+                width: 42px;
+                height: 42px;
+                padding: 0;
+                border-radius: 50%;
+                border: 1px solid rgba(157, 187, 255, 0.3);
+                background: rgba(12, 18, 30, 0.72);
+                color: #dce6fa;
+                font-size: 24px;
+                line-height: 1;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: background 0.2s ease, border-color 0.2s ease;
+            }
+            .portfolio-drum-side:hover { background: rgba(157, 187, 255, 0.22); border-color: rgba(157, 187, 255, 0.65); }
+            .portfolio-drum-side:active { transform: scale(0.94); }
+            .portfolio-drum-side.is-left { left: 14px; }
+            .portfolio-drum-side.is-right { right: 14px; }
             @media (max-width: 900px) {
-                .portfolio-view-group, .portfolio-drum-wrap { display: none !important; }
+                .portfolio-drum-wrap { padding: 0; }
+                .portfolio-drum-side { width: 34px; height: 34px; font-size: 20px; }
+                .portfolio-drum-side.is-left { left: 4px; }
+                .portfolio-drum-side.is-right { right: 4px; }
             }
 
             /* ---------- OPTION 2: layered 3D card ---------- */
@@ -1056,7 +1070,6 @@ export function showWelcomeScreen() {
                 .portfolio-controls { padding: 10px; }
                 .portfolio-search, .portfolio-search:focus { width: 100%; }
                 .portfolio-search-wrap { width: 100%; }
-                .portfolio-grid { margin-top: 26px; gap: 28px; }
                 .portfolio-ring-stage { height: 335px; perspective: 1000px; }
                 .portfolio-card { border-radius: 16px; }
                 .portfolio-card--rect .portfolio-media-wrap { height: 122px; border-radius: 15px 15px 0 0; }
@@ -1116,10 +1129,6 @@ export function showWelcomeScreen() {
                                 aria-label="Clear search"
                             >×</button>
                         </div>
-                        <div class="portfolio-speed-group portfolio-view-group" role="group" aria-label="Layout">
-                            <button type="button" class="portfolio-view-btn is-active" data-view="rings">Rings</button>
-                            <button type="button" class="portfolio-view-btn" data-view="drum">Drum</button>
-                        </div>
                         <div class="portfolio-speed-group" role="group" aria-label="Rotation speed">
                             <button type="button" class="portfolio-speed-btn" data-speed="0.55">Calm</button>
                             <button type="button" class="portfolio-speed-btn is-active" data-speed="1">Drift</button>
@@ -1153,14 +1162,9 @@ export function showWelcomeScreen() {
         `;
         screen.appendChild(modalBackdrop);
 
-        const grid = document.createElement('div');
-        grid.className = 'portfolio-grid';
-
         const sections = [];
-        const rings = [];
         let activeGroup = 'all';
         let activeQuery = '';
-        let view = 'rings'; // 'rings' (two columns) or 'drum' (vertical ring, one row per category)
         let lastFocusedElement = null;
 
         const emptyState = document.createElement('div');
@@ -1614,7 +1618,7 @@ export function showWelcomeScreen() {
             const AUTO_SECONDS = 6;  // idle time before advancing to the next row
 
             const wrap = document.createElement('div');
-            wrap.className = 'portfolio-drum-wrap is-gone';
+            wrap.className = 'portfolio-drum-wrap';
             const stage = document.createElement('div');
             stage.className = 'portfolio-drum-stage';
             stage.setAttribute('role', 'group');
@@ -1698,7 +1702,7 @@ export function showWelcomeScreen() {
             }
 
             function setRows(data) {
-                const newKey = data.map((r) => `${r.category}:${r.items.length}`).join('|');
+                const newKey = `${activeQuery.trim() ? 'q' : ''}${canDrum() ? 'd' : 'm'}|` + data.map((r) => `${r.category}:${r.items.length}`).join('|');
                 if (newKey === key) return;
                 key = newKey;
 
@@ -1707,7 +1711,7 @@ export function showWelcomeScreen() {
                 rows = [];
                 dots = [];
                 n = data.length;
-                flat = n < DRUM_MIN;
+                flat = n < DRUM_MIN || !canDrum(); // small screens get a plain stack of rows
                 angle = 0;
                 vel = 0;
                 snapTarget = null;
@@ -1743,10 +1747,22 @@ export function showWelcomeScreen() {
                         isCircle: r.isCircle,
                         direction: i % 2 === 0 ? 1 : -1
                     });
-                    ring.setItems(r.items, flat && searching);
+                    const ringFlat = flat && searching;
+                    ring.setItems(r.items, ringFlat);
 
                     row.appendChild(head);
                     row.appendChild(ring.stage);
+                    if (!ringFlat) {
+                        [['is-left', '‹', 'left', -1], ['is-right', '›', 'right', 1]].forEach(([cls, glyph, side, dir]) => {
+                            const b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = `portfolio-drum-side ${cls}`;
+                            b.textContent = glyph;
+                            b.setAttribute('aria-label', `Rotate ${r.category} ${side}`);
+                            b.addEventListener('click', () => ring.nudge(dir));
+                            row.appendChild(b);
+                        });
+                    }
                     if (!flat) row.style.transform = `rotateX(${-i * step}deg) translateZ(${radius}px)`;
                     drumEl.appendChild(row);
                     rows.push({ el: row, angle: -i * step, on: undefined, ring });
@@ -1904,162 +1920,54 @@ export function showWelcomeScreen() {
 
         /* ---------------- filters ---------------- */
 
+        const canDrum = () => window.innerWidth > 900;
+
         function applyFilters() {
             const q = activeQuery.trim().toLowerCase();
             let visibleSections = 0;
 
             sections.forEach((s) => {
-                const groupMatches = activeGroup === 'all' || activeGroup === s.group;
-                const matches = !q
+                s.groupOk = activeGroup === 'all' || activeGroup === s.group;
+                s.matches = !q
                     ? s.items
                     : s.items.filter((p) =>
                         [p.name, p.description, p.type].some((t) => t.toLowerCase().includes(q))
                     );
-
-                s.groupOk = groupMatches;
-                s.matches = matches;
-
-                if (s.lastQuery !== q) {
-                    s.ring.setItems(matches, Boolean(q));
-                    s.lastQuery = q;
-                }
-
-                const showSection = groupMatches && matches.length > 0;
-                s.sectionEl.classList.toggle('is-hidden', !showSection);
-                if (showSection) visibleSections += 1;
-
-                s.statusEl.textContent = q
-                    ? `${matches.length} match${matches.length === 1 ? '' : 'es'}`
-                    : `${s.items.length} items`;
+                if (s.groupOk && s.matches.length) visibleSections += 1;
             });
 
-            // With an odd number of visible rings, the last one spans the full row
-            const shown = sections.filter((s) => !s.sectionEl.classList.contains('is-hidden'));
-            sections.forEach((s) => s.sectionEl.classList.remove('is-wide'));
-            if (shown.length % 2 === 1) shown[shown.length - 1].sectionEl.classList.add('is-wide');
-
-            emptyState.classList.toggle('is-visible', visibleSections === 0);
-            if (view === 'drum') syncDrum();
-        }
-
-        const canDrum = () => window.innerWidth > 900;
-
-        function syncDrum() {
             drum.setRows(
                 sections
                     .filter((s) => s.groupOk && s.matches.length)
                     .map((s) => ({ category: s.category, isCircle: s.isCircle, items: s.matches }))
             );
+            emptyState.classList.toggle('is-visible', visibleSections === 0);
         }
 
-        function setView(v) {
-            if (v === 'drum' && !canDrum()) v = 'rings';
-            view = v;
-            grid.classList.toggle('is-gone', v === 'drum');
-            drum.wrap.classList.toggle('is-gone', v !== 'drum');
-            container.querySelectorAll('.portfolio-view-btn').forEach((b) => {
-                b.classList.toggle('is-active', b.dataset.view === v);
-            });
-            applyFilters(); // also builds the drum when switching to it
-        }
-
-        /* ---------------- build sections ---------------- */
-
-        projects.forEach((section, index) => {
-            const isCircle = section.category !== 'Games & Web Applications';
-
-            const sectionElement = document.createElement('section');
-            sectionElement.className = 'portfolio-section';
-
-            const header = document.createElement('div');
-            header.className = 'portfolio-section-header';
-
-            const titleWrap = document.createElement('div');
-            titleWrap.className = 'portfolio-section-meta';
-
-            const heading = document.createElement('h2');
-            heading.className = 'portfolio-section-title';
-            heading.textContent = section.category;
-
-            const statusEl = document.createElement('span');
-            statusEl.className = 'portfolio-status-tag';
-            statusEl.textContent = `${section.items.length} items`;
-
-            titleWrap.appendChild(heading);
-            titleWrap.appendChild(statusEl);
-
-            const navGroup = document.createElement('div');
-            navGroup.className = 'portfolio-nav-group';
-
-            const prevBtn = document.createElement('button');
-            prevBtn.type = 'button';
-            prevBtn.className = 'portfolio-nav-btn';
-            prevBtn.setAttribute('aria-label', `Rotate ${section.category} left`);
-            prevBtn.textContent = '‹';
-
-            const nextBtn = document.createElement('button');
-            nextBtn.type = 'button';
-            nextBtn.className = 'portfolio-nav-btn';
-            nextBtn.setAttribute('aria-label', `Rotate ${section.category} right`);
-            nextBtn.textContent = '›';
-
-            navGroup.appendChild(prevBtn);
-            navGroup.appendChild(nextBtn);
-            header.appendChild(titleWrap);
-            header.appendChild(navGroup);
-
-            const ring = createRing({
-                ariaLabel: `${section.category} gallery`,
-                isCircle,
-                direction: index % 2 === 0 ? 1 : -1
-            });
-            ring.setItems(section.items, false);
-            rings.push(ring);
-
-            prevBtn.addEventListener('click', () => ring.nudge(-1));
-            nextBtn.addEventListener('click', () => ring.nudge(1));
-
-            sectionElement.appendChild(header);
-            sectionElement.appendChild(ring.stage);
-            grid.appendChild(sectionElement);
-
+        projects.forEach((section) => {
             sections.push({
-                sectionEl: sectionElement,
                 category: section.category,
-                isCircle,
+                isCircle: section.category !== 'Games & Web Applications',
                 group: section.group,
                 items: section.items,
-                ring,
-                statusEl,
-                lastQuery: ''
+                groupOk: true,
+                matches: section.items
             });
         });
 
         const drum = createDrum();
         container.appendChild(drum.wrap);
-        container.appendChild(grid);
         container.appendChild(emptyState);
+        applyFilters();
 
-        // Only animate rings that are on screen
-        if ('IntersectionObserver' in window) {
-            const byStage = new Map(sections.map((s) => [s.ring.stage, s.ring]));
-            const io = new IntersectionObserver(
-                (entries) => entries.forEach((en) => byStage.get(en.target)?.setVisible(en.isIntersecting)),
-                { root: screen, rootMargin: '120px' }
-            );
-            byStage.forEach((_, stage) => io.observe(stage));
-            cleanupFns.push(() => io.disconnect());
-        }
-
+        // Rebuild only when the layout mode or card size actually changes
+        let layoutSig = `${canDrum()}:${getCardWidth()}`;
         const onResize = () => {
-            sections.forEach((s) => s.ring.relayout());
-            if (view !== 'drum') return;
-            if (!canDrum()) {
-                setView('rings');
-            } else {
-                drum.invalidate(); // card size depends on width
-                applyFilters();
-            }
+            const sig = `${canDrum()}:${getCardWidth()}`;
+            if (sig === layoutSig) return;
+            layoutSig = sig;
+            drum.invalidate();
+            applyFilters();
         };
         window.addEventListener('resize', onResize);
         cleanupFns.push(() => window.removeEventListener('resize', onResize));
@@ -2114,10 +2022,6 @@ export function showWelcomeScreen() {
                     b.classList.toggle('is-active', b === btn);
                 });
             });
-        });
-
-        container.querySelectorAll('.portfolio-view-btn').forEach((btn) => {
-            btn.addEventListener('click', () => setView(btn.dataset.view || 'rings'));
         });
 
         /* ---------------- pointer / scroll / gyro inputs ---------------- */
@@ -2203,7 +2107,7 @@ export function showWelcomeScreen() {
             MADE WITH CURIOSITY &amp; CREATIVITY
             <br>
             © ${new Date().getFullYear()} SHAMIR ASHRAF
-            <span class="portfolio-shortcut-hint">Tip: Drag a ring to spin it · Press / to search · Esc to close preview · Click Info for quick details</span>
+            <span class="portfolio-shortcut-hint">Tip: Drag sideways to spin a ring, up or down to turn the drum · Press / to search · Esc to close preview · Click Info for quick details</span>
         `;
         container.appendChild(footer);
         screen.appendChild(container);
@@ -2223,8 +2127,7 @@ export function showWelcomeScreen() {
             if (lastT === null) lastT = t;
             const dt = Math.min((t - lastT) / 1000, 0.1);
             lastT = t;
-            if (view === 'drum') drum.update(dt);
-            else rings.forEach((r) => r.update(dt));
+            drum.update(dt);
             backdrop?.update(dt);
             rafId = requestAnimationFrame(frame);
         };
