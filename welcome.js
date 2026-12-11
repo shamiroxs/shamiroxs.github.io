@@ -829,10 +829,11 @@ export function showWelcomeScreen() {
                 .portfolio-drum-row { padding: 10px 12px 0; border-radius: 18px; }
                 .portfolio-drum-head { margin-bottom: 10px; }
                 .portfolio-drum-nav { right: 1px; gap: 8px; }
-                .portfolio-drum-btn { width: 24px; height: 24px; }
-                .portfolio-drum-side { width: 34px; height: 34px; font-size: 20px; }
-                .portfolio-drum-side.is-left { left: 4px; }
-                .portfolio-drum-side.is-right { right: 4px; }
+                /* Phones: swipe only. No arrows, no item counts, no category filters */
+                .portfolio-drum-btn:not(.is-dot) { display: none; }
+                .portfolio-drum-side { display: none; }
+                .portfolio-drum-head .portfolio-status-tag { display: none; }
+                .portfolio-filters { display: none; }
             }
 
             /* ---------- OPTION 2: layered 3D card ---------- */
@@ -1941,7 +1942,7 @@ export function showWelcomeScreen() {
             let visibleSections = 0;
 
             sections.forEach((s) => {
-                s.groupOk = activeGroup === 'all' || activeGroup === s.group;
+                s.groupOk = isMobile() || activeGroup === 'all' || activeGroup === s.group;
                 s.matches = !q
                     ? s.items
                     : s.items.filter((p) =>
