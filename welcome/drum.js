@@ -1,10 +1,10 @@
-import { createRing } from './ring.js';
+import { createSystem } from './system.js';
 import { clamp, isMobile } from './helpers.js';
 
-/* Vertical drum: one row per category, each row holds its own ring */
+/* Vertical drum: one row per category; each row is its own solar system */
 
 export function createDrum(ctx) {
-    let ROW_H = 384; // set per screen size in setRows
+    let ROW_H = 410; // set per screen size in setRows
     const ROW_GAP = 28;
     const DRUM_MIN = 5;      // fewer rows than this render as a plain stack
     const AUTO_SECONDS = 6;  // idle time before advancing to the next row
@@ -53,6 +53,7 @@ export function createDrum(ctx) {
             if (r.on !== on) {
                 r.on = on;
                 r.el.style.pointerEvents = on ? 'auto' : 'none';
+                r.el.classList.toggle('is-live', on); // only rows facing us animate
                 r.ring.setVisible(on);
             }
         }
@@ -117,10 +118,8 @@ export function createDrum(ctx) {
         nav.classList.toggle('is-gone', flat);
         if (!n) return;
 
-        const searching = Boolean(ctx.getQuery().trim());
         const mobile = isMobile();
-        ROW_H = mobile ? 340 : 384;
-        const ringH = mobile ? 284 : 322;
+        ROW_H = mobile ? 308 : 410;
         stage.style.height = flat ? '' : `${Math.round(ROW_H * 1.67)}px`;
         step = 360 / n;
         radius = flat ? 0 : Math.round((ROW_H + ROW_GAP) / 2 / Math.tan(Math.PI / n));
@@ -136,20 +135,20 @@ export function createDrum(ctx) {
             title.textContent = r.category;
             const tag = document.createElement('span');
             tag.className = 'portfolio-status-tag';
-            tag.textContent = `${r.items.length} item${r.items.length === 1 ? '' : 's'}`;
+            tag.textContent = `System ${String(i + 1).padStart(2, '0')}`;
             head.appendChild(title);
             head.appendChild(tag);
 
-            // Each row holds its own horizontal ring (spins around Y),
-            // while the drum itself spins around X.
-            const ring = createRing(ctx, {
-                ariaLabel: `${r.category} gallery`,
-                isCircle: r.isCircle,
-                direction: i % 2 === 0 ? 1 : -1
+            // Each row is a solar system: bodies orbit a star (spins around Y)
+            // while the drum itself turns around X. Games & Web Apps are cuboids.
+            const ring = createSystem(ctx, {
+                ariaLabel: `${r.category} system`,
+                cuboid: !r.isCircle,
+                direction: i % 2 === 0 ? 1 : -1,
+                index: i
             });
-            const ringFlat = flat && searching;
-            ring.setItems(r.items, ringFlat);
-            if (!ringFlat) ring.stage.style.height = `${ringH}px`;
+            ring.setItems(r.items);
+            if (flat) row.classList.add('is-live');
             if (!flat) {
                 row.style.height = `${ROW_H}px`;
                 row.style.marginTop = `${-ROW_H / 2}px`;
@@ -157,18 +156,16 @@ export function createDrum(ctx) {
 
             row.appendChild(head);
             row.appendChild(ring.stage);
-            if (!ringFlat) {
-                [['is-left', '‹', 'left', -1], ['is-right', '›', 'right', 1]].forEach(([cls, glyph, side, dir]) => {
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = `portfolio-drum-side ${cls}`;
-                    b.style.top = `${mobile ? 176 : 196}px`;
-                    b.textContent = glyph;
-                    b.setAttribute('aria-label', `Rotate ${r.category} ${side}`);
-                    b.addEventListener('click', () => ring.nudge(dir));
-                    row.appendChild(b);
-                });
-            }
+            [['is-left', '‹', 'left', -1], ['is-right', '›', 'right', 1]].forEach(([cls, glyph, side, dir]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = `portfolio-drum-side ${cls}`;
+                b.style.top = `${mobile ? 150 : 178}px`;
+                b.textContent = glyph;
+                b.setAttribute('aria-label', `Orbit ${r.category} ${side}`);
+                b.addEventListener('click', () => ring.nudge(dir));
+                row.appendChild(b);
+            });
             if (!flat) row.style.transform = `rotateX(${-i * step}deg) translateZ(${radius}px)`;
             drumEl.appendChild(row);
             rows.push({ el: row, angle: -i * step, on: undefined, ring });
@@ -209,7 +206,7 @@ export function createDrum(ctx) {
                 !hover && !focused && !ctx.prefersReduced && ctx.shared.speed > 0 && performance.now() >= pausedUntil;
             if (canAuto) {
                 idle += dt * ctx.shared.speed;
-                //if (idle > AUTO_SECONDS) nudge(1, true);
+                if (idle > AUTO_SECONDS) nudge(1, true);
             } else {
                 idle = 0;
             }
