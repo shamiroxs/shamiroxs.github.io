@@ -599,4 +599,206 @@ export const welcomeCss = `
         .portfolio-card-content { padding: 13px 13px 15px; }
         .portfolio-card-title { font-size: 15.5px; }
     }
+    
+        
+    /* =========================================
+       HAMBURGER SOCIAL MENU
+    ========================================= */
+    
+    .portfolio-header {
+        position: relative;
+    }
+    
+    /* Top-left hamburger button */
+    
+    .portfolio-menu-toggle {
+        width: 42px;
+        height: 42px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 5px;
+    
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        border-radius: 12px;
+    
+        cursor: pointer;
+        transition: background 0.25s ease, border-color 0.25s ease;
+        flex-shrink: 0;
+        z-index: 102;
+    }
+    
+    .portfolio-menu-toggle:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.3);
+    }
+    
+    .portfolio-menu-toggle span {
+        display: block;
+        width: 20px;
+        height: 2px;
+        background: #fff;
+        border-radius: 5px;
+    
+        transition:
+            transform 0.3s ease,
+            opacity 0.2s ease,
+            width 0.3s ease;
+    }
+    
+    .portfolio-menu-toggle span:nth-child(2) {
+        width: 14px;
+    }
+    
+    .portfolio-menu-toggle span:nth-child(3) {
+        width: 18px;
+    }
+    
+    /* Hamburger transforms into X */
+    
+    .portfolio-menu-toggle.is-open span:first-child {
+        transform: translateY(7px) rotate(45deg);
+    }
+    
+    .portfolio-menu-toggle.is-open span:nth-child(2) {
+        opacity: 0;
+    }
+    
+    .portfolio-menu-toggle.is-open span:last-child {
+        width: 20px;
+        transform: translateY(-7px) rotate(-45deg);
+    }
+    
+    /* Menu panel */
+    
+    .portfolio-social-menu {
+        position: absolute;
+        top: 58px;
+        left: 0;
+    
+        width: 260px;
+        max-width: calc(100vw - 40px);
+        padding: 22px;
+    
+        background: rgba(15, 18, 30, 0.96);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        border-radius: 16px;
+    
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+    
+        box-shadow: 0 18px 55px rgba(0, 0, 0, 0.4);
+    
+        z-index: 101;
+    
+        animation: portfolio-menu-appear 0.22s ease both;
+    }
+    
+    .portfolio-social-menu[hidden] {
+        display: none;
+    }
+    
+    @keyframes portfolio-menu-appear {
+        from {
+            opacity: 0;
+            transform: translateY(-8px) scale(0.97);
+        }
+    
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+    
+    /* Menu heading */
+    
+    .portfolio-menu-heading {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        color: rgba(255, 255, 255, 0.45);
+        margin-bottom: 20px;
+    }
+    
+    /* Instagram / YouTube sections */
+    
+    .portfolio-menu-section {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+    
+    .portfolio-menu-label {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1.8px;
+        color: rgba(255, 255, 255, 0.4);
+        margin-bottom: 8px;
+    }
+    
+    /* Normal listed channel links */
+    
+    .portfolio-menu-link {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    
+        padding: 10px 9px;
+        margin: 0 -9px;
+    
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+    
+        border-radius: 8px;
+    
+        transition:
+            color 0.2s ease,
+            background 0.2s ease,
+            padding 0.2s ease;
+    }
+    
+    .portfolio-menu-link:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.09);
+        padding-left: 14px;
+    }
+    
+    .portfolio-menu-arrow {
+        color: rgba(255, 255, 255, 0.35);
+        font-size: 13px;
+        transition: transform 0.2s ease, color 0.2s ease;
+    }
+    
+    .portfolio-menu-link:hover .portfolio-menu-arrow {
+        color: #fff;
+        transform: translate(2px, -2px);
+    }
+    
+    /* Divider */
+    
+    .portfolio-menu-divider {
+        height: 1px;
+        background: rgba(255, 255, 255, 0.1);
+        margin: 17px 0;
+    }
+    
+    /* Mobile adjustments */
+    
+    @media (max-width: 640px) {
+        .portfolio-social-menu {
+            width: 245px;
+            top: 54px;
+        }
+    
+        .portfolio-menu-toggle {
+            width: 40px;
+            height: 40px;
+        }
+    }
+
 `;
