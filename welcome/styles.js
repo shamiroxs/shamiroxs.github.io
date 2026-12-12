@@ -232,7 +232,7 @@ export const welcomeCss = `
 
     /* ---------- Vertical drum: one row per category ---------- */
     .is-gone { display: none !important; }
-    .portfolio-drum-wrap { position: relative; margin-top: 36px; }
+    .portfolio-drum-wrap { position: relative; margin-top: 2px; }
     .portfolio-drum-stage {
         position: relative;
         height: 640px;
