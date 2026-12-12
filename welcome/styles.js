@@ -232,7 +232,7 @@ export const welcomeCss = `
 
     /* ---------- Vertical drum: one row per category ---------- */
     .is-gone { display: none !important; }
-    .portfolio-drum-wrap { position: relative; }
+    .portfolio-drum-wrap { position: relative; margin-top: 36px; }
     .portfolio-drum-stage {
         position: relative;
         height: 640px;
@@ -598,7 +598,8 @@ export const welcomeCss = `
         .portfolio-card--circle .portfolio-media-wrap { width: 92px; height: 92px; }
         .portfolio-card-content { padding: 13px 13px 15px; }
         .portfolio-card-title { font-size: 15.5px; }
-    } 
+    }
+    
         
     /* =========================================
        HAMBURGER SOCIAL MENU
@@ -800,5 +801,4 @@ export const welcomeCss = `
         }
     }
 
-    }
 `;
