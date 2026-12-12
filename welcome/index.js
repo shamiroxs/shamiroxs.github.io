@@ -163,8 +163,9 @@ export function showWelcomeScreen() {
             let visibleSections = 0;
 
             sections.forEach((s) => {
-                s.groupOk = isMobile() || activeGroup === 'all' || activeGroup === s.group;
-                s.matches = !q
+                s.groupOk =
+                   !['Instagram', 'YouTube Channels'].includes(s.category) &&
+                   (isMobile() || activeGroup === 'all' || activeGroup === s.group);
                     ? s.items
                     : s.items.filter((p) =>
                         [p.name, p.description, p.type].some((t) => t.toLowerCase().includes(q))
