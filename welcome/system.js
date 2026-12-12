@@ -1,5 +1,5 @@
 import { createBody } from './body.js';
-import { clamp, isMobile, AUTO_DEG_PER_SEC } from './helpers.js';
+import { clamp, isMobile, isKeyboardFocus, AUTO_DEG_PER_SEC } from './helpers.js';
 
 /* One solar system: a star in the middle and the row's items orbiting it.
    The orbit is a tilted 3D ring (spins around Y); every body is counter-rotated
@@ -203,6 +203,7 @@ export function createSystem(ctx, { ariaLabel, cuboid, direction, index }) {
 
     // Keyboard focus swings that body round to the front
     stage.addEventListener('focusin', (e) => {
+        if (!isKeyboardFocus(e.target)) return; // mouse/touch focus must not move the orbit mid-click
         focused = true;
         const slotEl = e.target.closest('.portfolio-sys-slot');
         const s = slots.find((x) => x.el === slotEl);
