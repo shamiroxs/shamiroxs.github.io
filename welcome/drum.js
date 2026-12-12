@@ -209,7 +209,7 @@ export function createDrum(ctx) {
                 !hover && !focused && !ctx.prefersReduced && ctx.shared.speed > 0 && performance.now() >= pausedUntil;
             if (canAuto) {
                 idle += dt * ctx.shared.speed;
-                if (idle > AUTO_SECONDS) nudge(1, true);
+                //if (idle > AUTO_SECONDS) nudge(1, true);
             } else {
                 idle = 0;
             }
