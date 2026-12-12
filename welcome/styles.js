@@ -764,7 +764,7 @@ export const welcomeCss = `
     
     .portfolio-menu-link:hover {
         color: #fff;
-        background: rgba(255, 255, 255, 0.09);
+        background: rgba(122, 166, 255, 0.22);
         padding-left: 14px;
     }
     
@@ -783,7 +783,7 @@ export const welcomeCss = `
     
     .portfolio-menu-divider {
         height: 1px;
-        background: rgba(255, 255, 255, 0.1);
+        background: rgba(157, 187, 255, 0.2);
         margin: 17px 0;
     }
     
