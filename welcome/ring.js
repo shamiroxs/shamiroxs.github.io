@@ -1,5 +1,5 @@
 import { createCard } from './card.js';
-import { clamp, getCardWidth, MIN_SLOTS, RING_GAP, AUTO_DEG_PER_SEC } from './helpers.js';
+import { clamp, getCardWidth, MIN_SLOTS, RING_GAP, AUTO_DEG_PER_SEC, isKeyboardFocus } from './helpers.js';
 
 /* Horizontal 3D ring of cards: drag, wheel, snap and auto-rotate */
 
@@ -215,6 +215,7 @@ export function createRing(ctx, { ariaLabel, isCircle, direction }) {
 
     // ---- keyboard focus brings that card to the front
     stage.addEventListener('focusin', (e) => {
+        if (!isKeyboardFocus(e.target)) return;
         focused = true;
         const slotEl = e.target.closest('.portfolio-ring-slot');
         const s = slots.find((x) => x.el === slotEl);
