@@ -39,7 +39,7 @@ export function createRing(ctx, { ariaLabel, isCircle, direction }) {
     function updateFacing() {
         for (const s of slots) {
             const c = Math.cos(((s.angle + angle) * Math.PI) / 180);
-            const on = c > 0.3;
+            const on = true;
             if (s.on !== on) {
                 s.on = on;
                 s.el.style.pointerEvents = on ? 'auto' : 'none';
