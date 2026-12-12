@@ -5,7 +5,7 @@ import { createBackdrop } from './backdrop.js';
 import { createDrum } from './drum.js';
 import { createModal } from './modal.js';
 import { createSnap } from './snap.js';
-import { clamp, isMobile } from './helpers.js';
+import { clamp, isMobile, getCardWidth } from './helpers.js';
 
 /* Welcome screen: builds the page, wires inputs, runs the render loop.
    Resolves with 'balloon' when the visitor enters the 3D experience. */
@@ -71,7 +71,7 @@ export function showWelcomeScreen() {
             if (!key) return;
             exploredSet.add(key);
             updateDiscoveryCounter();
-            screen.querySelectorAll('.portfolio-body').forEach((c) => {
+            screen.querySelectorAll('.portfolio-card').forEach((c) => {
                 if (c.dataset.key === key) c.querySelectorAll('.portfolio-seen-badge').forEach((b) => { b.hidden = false; });
             });
         }
@@ -146,9 +146,9 @@ export function showWelcomeScreen() {
         applyFilters();
 
         // Rebuild only when the layout mode or card size actually changes
-        let layoutSig = isMobile();
+        let layoutSig = getCardWidth();
         const onResize = () => {
-            const sig = isMobile();
+            const sig = getCardWidth();
             if (sig === layoutSig) return;
             layoutSig = sig;
             drum.invalidate();
