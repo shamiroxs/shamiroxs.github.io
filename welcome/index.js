@@ -166,6 +166,7 @@ export function showWelcomeScreen() {
                 s.groupOk =
                    !['Instagram', 'YouTube Channels'].includes(s.category) &&
                    (isMobile() || activeGroup === 'all' || activeGroup === s.group);
+               s.matches = !q
                     ? s.items
                     : s.items.filter((p) =>
                         [p.name, p.description, p.type].some((t) => t.toLowerCase().includes(q))
