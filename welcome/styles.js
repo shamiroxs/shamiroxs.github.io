@@ -232,7 +232,7 @@ export const welcomeCss = `
 
     /* ---------- Vertical drum: one row per category ---------- */
     .is-gone { display: none !important; }
-    .portfolio-drum-wrap { position: relative; margin-top: 2px; }
+    .portfolio-drum-wrap { position: relative; margin-top: 10px; }
     .portfolio-drum-stage {
         position: relative;
         height: 640px;
@@ -609,170 +609,83 @@ export const welcomeCss = `
         position: relative;
     }
     
-    /* Top-left hamburger button */
-    
+    /* ---------- Hamburger menu: filter-matching style ---------- */
+
     .portfolio-menu-toggle {
-        width: 42px;
-        height: 42px;
-        padding: 10px;
         display: flex;
         flex-direction: column;
         justify-content: center;
-        align-items: flex-start;
+        align-items: center;
         gap: 5px;
-    
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.13);
-        border-radius: 12px;
-    
+        width: 40px;
+        height: 40px;
+        padding: 9px;
+        border: 1px solid rgba(157, 187, 255, 0.2);
+        background: rgba(255, 255, 255, 0.04);
+        border-radius: 999px;
         cursor: pointer;
-        transition: background 0.25s ease, border-color 0.25s ease;
-        flex-shrink: 0;
-        z-index: 102;
+        transition: all 0.2s ease;
     }
     
-    .portfolio-menu-toggle:hover {
-        background: rgba(255, 255, 255, 0.14);
-        border-color: rgba(255, 255, 255, 0.3);
+    .portfolio-menu-toggle:hover,
+    .portfolio-menu-toggle.is-open {
+        border-color: rgba(157, 187, 255, 0.75);
+        background: rgba(122, 166, 255, 0.22);
     }
     
     .portfolio-menu-toggle span {
         display: block;
-        width: 20px;
+        width: 17px;
         height: 2px;
-        background: #fff;
-        border-radius: 5px;
-    
-        transition:
-            transform 0.3s ease,
-            opacity 0.2s ease,
-            width 0.3s ease;
+        border-radius: 2px;
+        background: #b7c6e6;
+        transition: all 0.2s ease;
     }
     
-    .portfolio-menu-toggle span:nth-child(2) {
-        width: 14px;
+    .portfolio-menu-toggle:hover span,
+    .portfolio-menu-toggle.is-open span {
+        background: #ffffff;
     }
     
-    .portfolio-menu-toggle span:nth-child(3) {
-        width: 18px;
-    }
-    
-    /* Hamburger transforms into X */
-    
-    .portfolio-menu-toggle.is-open span:first-child {
-        transform: translateY(7px) rotate(45deg);
-    }
-    
-    .portfolio-menu-toggle.is-open span:nth-child(2) {
-        opacity: 0;
-    }
-    
-    .portfolio-menu-toggle.is-open span:last-child {
-        width: 20px;
-        transform: translateY(-7px) rotate(-45deg);
-    }
-    
-    /* Slightly wider menu panel to comfortably fit avatars + platform icons */
+    /* Menu panel */
     .portfolio-social-menu {
-        position: absolute;
-        top: 58px;
-        left: 0;
-    
-        width: 290px;
-        max-width: calc(100vw - 40px);
-        padding: 22px;
-    
-        background: rgba(15, 18, 30, 0.96);
-        border: 1px solid rgba(255, 255, 255, 0.13);
+        border: 1px solid rgba(157, 187, 255, 0.2);
+        background: rgba(12, 18, 30, 0.94);
         border-radius: 16px;
-    
-        backdrop-filter: blur(22px);
-        -webkit-backdrop-filter: blur(22px);
-    
-        box-shadow: 0 18px 55px rgba(0, 0, 0, 0.4);
-    
-        z-index: 101;
-    
-        animation: portfolio-menu-appear 0.22s ease both;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 12px 35px rgba(0, 0, 0, 0.3);
     }
     
-    /* Menu row layout */
+    /* Social channel links */
     .portfolio-menu-link {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-    
-        padding: 8px 9px;
-        margin: 0 -9px;
-    
-        color: rgba(255, 255, 255, 0.85);
-        font-size: 13px;
-        font-weight: 500;
+        padding: 8px 12px;
+        border: 1px solid transparent;
+        background: rgba(255, 255, 255, 0.04);
+        color: #b7c6e6;
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        border-radius: 999px;
         text-decoration: none;
-    
-        border-radius: 10px;
-    
-        transition:
-            color 0.2s ease,
-            background 0.2s ease,
-            padding 0.2s ease;
+        transition: all 0.2s ease;
     }
     
     .portfolio-menu-link:hover {
-        color: #fff;
-        background: rgba(255, 255, 255, 0.09);
-        padding-left: 13px;
+        border-color: rgba(157, 187, 255, 0.5);
+        background: rgba(122, 166, 255, 0.22);
+        color: #ffffff;
     }
     
-    .portfolio-menu-link-left {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 0;
-    }
-    
-    .portfolio-menu-avatar {
-        width: 28px;
-        height: 28px;
-        border-radius: 50%;
-        object-fit: cover;
-        flex-shrink: 0;
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        background: rgba(255, 255, 255, 0.06);
-    }
-    
-    .portfolio-menu-title {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    
-    .portfolio-menu-link-right {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-shrink: 0;
-    }
-    
-    .portfolio-menu-platform-icon {
-        color: rgba(255, 255, 255, 0.55);
-        transition: color 0.2s ease;
-    }
-    
-    .portfolio-menu-link:hover .portfolio-menu-platform-icon {
-        color: #fff;
-    }
-    
-    .portfolio-menu-arrow {
-        color: rgba(255, 255, 255, 0.35);
-        font-size: 13px;
-        transition: transform 0.2s ease, color 0.2s ease;
-    }
-    
-    .portfolio-menu-link:hover .portfolio-menu-arrow {
-        color: #fff;
-        transform: translate(2px, -2px);
+    .portfolio-menu-label {
+        color: #b7c6e6;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
     }
     
     @media (max-width: 640px) {
