@@ -672,14 +672,13 @@ export const welcomeCss = `
         transform: translateY(-7px) rotate(-45deg);
     }
     
-    /* Menu panel */
-    
+    /* Slightly wider menu panel to comfortably fit avatars + platform icons */
     .portfolio-social-menu {
         position: absolute;
         top: 58px;
         left: 0;
     
-        width: 260px;
+        width: 290px;
         max-width: calc(100vw - 40px);
         padding: 22px;
     
@@ -697,56 +696,14 @@ export const welcomeCss = `
         animation: portfolio-menu-appear 0.22s ease both;
     }
     
-    .portfolio-social-menu[hidden] {
-        display: none;
-    }
-    
-    @keyframes portfolio-menu-appear {
-        from {
-            opacity: 0;
-            transform: translateY(-8px) scale(0.97);
-        }
-    
-        to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-    }
-    
-    /* Menu heading */
-    
-    .portfolio-menu-heading {
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 2px;
-        color: rgba(255, 255, 255, 0.45);
-        margin-bottom: 20px;
-    }
-    
-    /* Instagram / YouTube sections */
-    
-    .portfolio-menu-section {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-    }
-    
-    .portfolio-menu-label {
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 1.8px;
-        color: rgba(255, 255, 255, 0.4);
-        margin-bottom: 8px;
-    }
-    
-    /* Normal listed channel links */
-    
+    /* Menu row layout */
     .portfolio-menu-link {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 10px;
     
-        padding: 10px 9px;
+        padding: 8px 9px;
         margin: 0 -9px;
     
         color: rgba(255, 255, 255, 0.85);
@@ -754,7 +711,7 @@ export const welcomeCss = `
         font-weight: 500;
         text-decoration: none;
     
-        border-radius: 8px;
+        border-radius: 10px;
     
         transition:
             color 0.2s ease,
@@ -765,7 +722,46 @@ export const welcomeCss = `
     .portfolio-menu-link:hover {
         color: #fff;
         background: rgba(255, 255, 255, 0.09);
-        padding-left: 14px;
+        padding-left: 13px;
+    }
+    
+    .portfolio-menu-link-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+    
+    .portfolio-menu-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.06);
+    }
+    
+    .portfolio-menu-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .portfolio-menu-link-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+    
+    .portfolio-menu-platform-icon {
+        color: rgba(255, 255, 255, 0.55);
+        transition: color 0.2s ease;
+    }
+    
+    .portfolio-menu-link:hover .portfolio-menu-platform-icon {
+        color: #fff;
     }
     
     .portfolio-menu-arrow {
@@ -779,19 +775,9 @@ export const welcomeCss = `
         transform: translate(2px, -2px);
     }
     
-    /* Divider */
-    
-    .portfolio-menu-divider {
-        height: 1px;
-        background: rgba(255, 255, 255, 0.1);
-        margin: 17px 0;
-    }
-    
-    /* Mobile adjustments */
-    
     @media (max-width: 640px) {
         .portfolio-social-menu {
-            width: 245px;
+            width: 268px;
             top: 54px;
         }
     
@@ -800,5 +786,4 @@ export const welcomeCss = `
             height: 40px;
         }
     }
-
 `;
