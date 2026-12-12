@@ -1,5 +1,5 @@
 import { createRing } from './ring.js';
-import { clamp, isMobile } from './helpers.js';
+import { clamp, isMobile, isKeyboardFocus } from './helpers.js';
 
 /* Vertical drum: one row per category, each row holds its own ring */
 
@@ -309,6 +309,7 @@ export function createDrum(ctx) {
 
     // Keyboard focus brings that row to the front
     stage.addEventListener('focusin', (e) => {
+        if (!isKeyboardFocus(e.target)) return;
         focused = true;
         if (flat) return;
         const rowEl = e.target.closest('.portfolio-drum-row');
