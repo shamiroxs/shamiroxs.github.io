@@ -5,7 +5,7 @@ import { createBackdrop } from './backdrop.js';
 import { createDrum } from './drum.js';
 import { createModal } from './modal.js';
 import { createSnap } from './snap.js';
-import { clamp, isMobile } from './helpers.js';
+import { clamp, isMobile, getCardWidth } from './helpers.js';
 
 /* Welcome screen: builds the page, wires inputs, runs the render loop.
    Resolves with 'balloon' when the visitor enters the 3D experience. */
