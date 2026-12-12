@@ -3,7 +3,7 @@ import { showLoadingScreen, updateLoadingProgress, hideLoadingScreen } from './l
 import { initScene } from './scene.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader'; 
-import { showWelcomeScreen } from './welcome.js';
+import { showWelcomeScreen } from './welcome/index.js';
 
 let progress;
 
