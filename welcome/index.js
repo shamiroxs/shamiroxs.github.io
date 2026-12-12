@@ -46,8 +46,59 @@ export function showWelcomeScreen() {
         const container = document.createElement('div');
         container.className = 'portfolio-container';
 
-        container.innerHTML = headerHtml(totalCreations);
+        container.innerHTML = headerHtml(totalCreations, projects);
 
+       
+        /* ---------------- hamburger social menu ---------------- */
+
+        const menuToggle = container.querySelector('#portfolio-menu-toggle');
+        const socialMenu = container.querySelector('#portfolio-social-menu');
+
+        function closeSocialMenu() {
+            if (!menuToggle || !socialMenu) return;
+
+            socialMenu.hidden = true;
+            menuToggle.classList.remove('is-open');
+            menuToggle.setAttribute('aria-expanded', 'false');
+            menuToggle.setAttribute('aria-label', 'Open menu');
+        }
+
+        function toggleSocialMenu() {
+            if (!menuToggle || !socialMenu) return;
+
+            const isOpening = socialMenu.hidden;
+
+            socialMenu.hidden = !isOpening;
+            menuToggle.classList.toggle('is-open', isOpening);
+            menuToggle.setAttribute('aria-expanded', String(isOpening));
+            menuToggle.setAttribute(
+                'aria-label',
+                isOpening ? 'Close menu' : 'Open menu'
+            );
+        }
+
+        menuToggle?.addEventListener('click', toggleSocialMenu);
+
+        // Close when clicking outside the menu.
+        const handleMenuOutsideClick = (e) => {
+            if (
+                !e.target.closest('#portfolio-social-menu') &&
+                !e.target.closest('#portfolio-menu-toggle')
+            ) {
+                closeSocialMenu();
+            }
+        };
+
+        screen.addEventListener('click', handleMenuOutsideClick);
+
+        // Close after selecting a social channel.
+        socialMenu?.querySelectorAll('.portfolio-menu-link').forEach(link => {
+            link.addEventListener('click', closeSocialMenu);
+        });
+
+        cleanupFns.push(() => {
+            screen.removeEventListener('click', handleMenuOutsideClick);
+        });
 
         const sections = [];
         let activeGroup = 'all';
@@ -271,6 +322,7 @@ export function showWelcomeScreen() {
         const handleKeyDown = (e) => {
             if (isExiting) return;
             if (e.key === 'Escape') {
+                closeSocialMenu();
                 if (modal.isOpen()) {
                     modal.close();
                 } else if (document.activeElement === searchInput && activeQuery) {
