@@ -6,7 +6,7 @@ import { clamp, isMobile, isKeyboardFocus } from './helpers.js';
 export function createDrum(ctx) {
     let ROW_H = 384; // set per screen size in setRows
     const ROW_GAP = 28;
-    const DRUM_MIN = 5;      // fewer rows than this render as a plain stack
+    const DRUM_MIN = 3;      // fewer rows than this render as a plain stack
     const AUTO_SECONDS = 6;  // idle time before advancing to the next row
 
     const wrap = document.createElement('div');
