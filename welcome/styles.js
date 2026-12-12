@@ -337,7 +337,7 @@ export const welcomeCss = `
     .portfolio-drum-side:active { transform: scale(0.94); }
     .portfolio-drum-side.is-left { left: 14px; }
     .portfolio-drum-side.is-right { right: 14px; }
-    @media (max-width: 640px) {
+    @media (max-width: 768px) {
         .portfolio-drum-wrap { padding: 0 24px; margin-top: 26px; }
         .portfolio-drum-stage { perspective: 1300px; }
         .portfolio-drum-row { padding: 10px 12px 0; border-radius: 18px; }
@@ -583,7 +583,7 @@ export const welcomeCss = `
         .portfolio-card, .portfolio-image { transition: none; }
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 768px) {
         #portfolio-screen { padding: 24px 0 44px; }
         .portfolio-container { padding: 0 18px; }
         .portfolio-header { margin-bottom: 24px; }
