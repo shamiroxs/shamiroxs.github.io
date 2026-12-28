@@ -891,32 +891,24 @@ export const welcomeCss = `
             0 0 28px rgba(120, 175, 255, 0.18);
     }
     
-    .planet-sphere__surface {
+   .planet-sphere__surface {
         position: relative;
         width: 100%;
         height: 100%;
         border-radius: 50%;
         overflow: hidden;
-        display: grid;
-        place-items: center;
-        padding: 12%;
-        box-sizing: border-box;
+        padding: 0;
     }
     
     .planet-sphere__map,
     .planet-sphere__surface img {
-        position: static;
         width: 100%;
         height: 100%;
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
+        object-fit: cover; /* fills the entire circle */
         border-radius: 50%;
         transform: rotateY(calc(var(--map-progress, 0) * 24deg));
         transition: transform 160ms ease-out;
-        filter: contrast(1.06) saturate(1.14);
-    }
-    
+    }    
     .planet-sphere__atmosphere {
         position: absolute;
         inset: 0;
