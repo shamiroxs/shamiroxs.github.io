@@ -1,94 +1,146 @@
-/* A single project card: layered 3D depth, pointer tilt, explore tracking */
+/* 3D planet bodies: cubes for games/web apps, spheres for everything else */
 
-function attachCardTilt(cardEl) {
+const CUBE_TYPES = new Set(['game', 'games', 'web app', 'webapp', 'web-app', 'app']);
+
+function isCubeType(type) {
+    return CUBE_TYPES.has(String(type ?? '').trim().toLowerCase());
+}
+
+function attachPlanetMotion(bodyEl, isCube) {
+    let spinDeg = 0;
+    let rafId = 0;
+    let lastT = performance.now();
+    let hovering = false;
+
+    const tick = (now) => {
+        const dt = Math.min((now - lastT) / 1000, 0.05);
+        lastT = now;
+        const speed = hovering ? 34 : 11;
+        spinDeg = (spinDeg + speed * dt) % 360;
+        bodyEl.style.setProperty('--planet-spin', `${spinDeg.toFixed(2)}deg`);
+        rafId = requestAnimationFrame(tick);
+    };
+
     const onMove = (e) => {
-        const rect = cardEl.getBoundingClientRect();
+        const rect = bodyEl.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const nx = (e.clientX - rect.left) / rect.width;
         const ny = (e.clientY - rect.top) / rect.height;
-        cardEl.style.setProperty('--tilt-y', `${((nx - 0.5) * 9).toFixed(2)}deg`);
-        cardEl.style.setProperty('--tilt-x', `${((0.5 - ny) * 9).toFixed(2)}deg`);
-        cardEl.style.setProperty('--spot-x', `${(nx * 100).toFixed(1)}%`);
-        cardEl.style.setProperty('--spot-y', `${(ny * 100).toFixed(1)}%`);
-        // -1..1, drives the per-layer parallax offsets
-        cardEl.style.setProperty('--px', ((nx - 0.5) * 2).toFixed(3));
-        cardEl.style.setProperty('--py', ((ny - 0.5) * 2).toFixed(3));
+        const maxTilt = isCube ? 22 : 18;
+        bodyEl.style.setProperty('--tilt-y', `${((nx - 0.5) * maxTilt * 2).toFixed(2)}deg`);
+        bodyEl.style.setProperty('--tilt-x', `${((0.5 - ny) * maxTilt * 2).toFixed(2)}deg`);
+        bodyEl.style.setProperty('--light-x', `${(nx * 100).toFixed(1)}%`);
+        bodyEl.style.setProperty('--light-y', `${(ny * 100).toFixed(1)}%`);
     };
-    const resetTilt = () => {
-        ['--tilt-x', '--tilt-y'].forEach((p) => cardEl.style.setProperty(p, '0deg'));
-        ['--spot-x', '--spot-y'].forEach((p) => cardEl.style.setProperty(p, '50%'));
-        ['--px', '--py'].forEach((p) => cardEl.style.setProperty(p, '0'));
+
+    const onEnter = () => {
+        hovering = true;
     };
-    cardEl.addEventListener('pointermove', onMove);
-    cardEl.addEventListener('pointerleave', resetTilt);
+
+    const onLeave = () => {
+        hovering = false;
+        bodyEl.style.setProperty('--tilt-x', '-14deg');
+        bodyEl.style.setProperty('--tilt-y', '0deg');
+        bodyEl.style.setProperty('--light-x', '32%');
+        bodyEl.style.setProperty('--light-y', '24%');
+    };
+
+    bodyEl.addEventListener('pointerenter', onEnter);
+    bodyEl.addEventListener('pointermove', onMove);
+    bodyEl.addEventListener('pointerleave', onLeave);
+
+    rafId = requestAnimationFrame(tick);
+
+    // Clean up RAF if element is ever removed from DOM
+    const observer = new MutationObserver(() => {
+        if (!bodyEl.isConnected) {
+            cancelAnimationFrame(rafId);
+            observer.disconnect();
+        }
+    });
+    if (bodyEl.parentNode) {
+        observer.observe(bodyEl.parentNode, { childList: true });
+    }
+}
+
+function buildFallback(name) {
+    return `<div class="planet-fallback" aria-hidden="true">${String(name || '?').slice(0, 2).toUpperCase()}</div>`;
+}
+
+function buildCubeMesh(project, mediaUrl) {
+    const faceMedia = mediaUrl
+        ? `<img src="${mediaUrl}" alt="" draggable="false" loading="eager" onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: 'planet-fallback', textContent: '✦' }))">`
+        : buildFallback(project.name);
+
+    return `
+        <div class="planet-cube">
+            <div class="planet-cube__face planet-cube__face--top">${faceMedia}</div>
+            <div class="planet-cube__face planet-cube__face--front">${faceMedia}</div>
+            <div class="planet-cube__face planet-cube__face--back">${faceMedia}</div>
+            <div class="planet-cube__face planet-cube__face--right">${faceMedia}</div>
+            <div class="planet-cube__face planet-cube__face--left">${faceMedia}</div>
+            <div class="planet-cube__face planet-cube__face--bottom">${faceMedia}</div>
+        </div>
+    `;
+}
+
+function buildSphereMesh(project, mediaUrl) {
+    const textureStyle = mediaUrl ? `--planet-map: url("${mediaUrl}");` : '';
+    const fallback = mediaUrl ? '' : buildFallback(project.name);
+
+    return `
+        <div class="planet-sphere" style="${textureStyle}">
+            <div class="planet-sphere__surface">${fallback}</div>
+            <div class="planet-sphere__atmosphere" aria-hidden="true"></div>
+        </div>
+    `;
 }
 
 export function createCard(ctx, project, isCircle, isClone) {
-    const card = document.createElement('a');
+    const isCube = isCubeType(project.type);
     const isBalloon = Boolean(project.enter);
     const exploreKey = `${project.type}:${project.name}`;
 
-    card.className = `portfolio-card ${isCircle ? 'portfolio-card--circle' : 'portfolio-card--rect'} ${
-        isBalloon ? 'portfolio-card--balloon' : ''
-    }`;
-    card.dataset.key = exploreKey;
-    card.draggable = false;
+    const wrapper = document.createElement('div');
+    wrapper.className = `portfolio-planet ${isCube ? 'portfolio-planet--cube' : 'portfolio-planet--sphere'} ${
+        isCircle ? 'portfolio-planet--circle' : ''
+    } ${isBalloon ? 'portfolio-planet--balloon' : ''}`;
+    wrapper.dataset.key = exploreKey;
+
+    const link = document.createElement('a');
+    link.className = 'portfolio-planet__hit';
+    link.draggable = false;
 
     if (isBalloon) {
-        card.href = '#enter';
-        card.setAttribute('aria-label', "Enter Shamir's Balloon");
+        link.href = '#enter';
+        link.setAttribute('aria-label', "Enter Shamir's Balloon");
     } else {
-        card.href = project.url;
-        card.target = project.url.startsWith('mailto:') ? '_self' : '_blank';
-        card.rel = 'noopener noreferrer';
+        link.href = project.url;
+        link.target = project.url.startsWith('mailto:') ? '_self' : '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label', project.name);
     }
 
     if (isClone) {
-        card.setAttribute('aria-hidden', 'true');
-        card.tabIndex = -1;
+        link.setAttribute('aria-hidden', 'true');
+        link.tabIndex = -1;
     }
 
-    const mediaContent = project.image
-        ? `<img
-            class="portfolio-image"
-            src="${project.image}"
-            alt="${project.name}"
-            draggable="false"
-            loading="eager"
-            onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: 'portfolio-no-image', textContent: '✉' }))"
-        >`
-        : `<div class="portfolio-no-image">✉</div>`;
+    const mediaUrl = project.image || '';
+    const meshMarkup = isCube ? buildCubeMesh(project, mediaUrl) : buildSphereMesh(project, mediaUrl);
 
-    card.innerHTML = `
-        <div class="portfolio-media-wrap">
-            ${mediaContent}
-        </div>
-        <div class="portfolio-card-content">
-            <div class="portfolio-card-top">
-                <span class="portfolio-type">${project.type}</span>
-                <span class="portfolio-seen-badge" ${ctx.exploredSet.has(exploreKey) ? '' : 'hidden'}>Explored</span>
-            </div>
-            <div class="portfolio-card-title">${project.name}</div>
-            <div class="portfolio-description">${project.description}</div>
-            <div class="portfolio-card-footer">
-                <span class="portfolio-open">
-                    ${isBalloon ? 'ENTER EXPERIENCE ↗' : 'EXPLORE ↗'}
-                </span>
-                <button type="button" class="portfolio-peek-btn" aria-label="Quick info for ${project.name}" ${isClone ? 'tabindex="-1"' : ''}>
-                    Info
-                </button>
+    link.innerHTML = `
+        <div class="portfolio-planet__viewport">
+            <div class="portfolio-planet__orbit-shadow" aria-hidden="true"></div>
+            <div class="portfolio-planet__body">
+                ${meshMarkup}
             </div>
         </div>
+        <span class="portfolio-planet__label">${project.name}</span>
+        <span class="portfolio-seen-badge" ${ctx.exploredSet.has(exploreKey) ? '' : 'hidden'}>Explored</span>
     `;
 
-    card.addEventListener('click', (event) => {
-        const peek = event.target.closest('.portfolio-peek-btn');
-        if (peek) {
-            event.preventDefault();
-            event.stopPropagation();
-            ctx.openModal(project, peek);
-            return;
-        }
+    link.addEventListener('click', (event) => {
         ctx.markExplored(exploreKey);
         if (isBalloon) {
             event.preventDefault();
@@ -97,11 +149,15 @@ export function createCard(ctx, project, isCircle, isClone) {
     });
 
     if (isBalloon) {
-        // Hovering the balloon card whips up the wind in the 3D sky
-        card.addEventListener('pointerenter', () => { ctx.shared.wind = 2.4; });
-        card.addEventListener('pointerleave', () => { ctx.shared.wind = 1; });
+        link.addEventListener('pointerenter', () => { ctx.shared.wind = 2.4; });
+        link.addEventListener('pointerleave', () => { ctx.shared.wind = 1; });
     }
 
-    attachCardTilt(card);
-    return card;
+    const bodyEl = link.querySelector('.portfolio-planet__body');
+    if (bodyEl) {
+        attachPlanetMotion(bodyEl, isCube);
+    }
+
+    wrapper.appendChild(link);
+    return wrapper;
 }
