@@ -786,4 +786,139 @@ export const welcomeCss = `
             height: 40px;
         }
     }
+
+    .portfolio-planet {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 12px 6px;
+    }
+    
+    .portfolio-planet__hit {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+        color: inherit;
+        width: 100%;
+        cursor: pointer;
+        user-select: none;
+    }
+    
+    .portfolio-planet__viewport {
+        --planet-size: clamp(128px, 16vw, 184px);
+        position: relative;
+        width: var(--planet-size);
+        height: var(--planet-size);
+        perspective: 720px;
+        display: grid;
+        place-items: center;
+    }
+    
+    .portfolio-planet__orbit-shadow {
+        position: absolute;
+        bottom: -10px;
+        width: 72%;
+        height: 18px;
+        border-radius: 999px;
+        background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), transparent 72%);
+        filter: blur(6px);
+        transform: translateZ(-20px);
+        pointer-events: none;
+    }
+    
+    .portfolio-planet__body {
+        --tilt-x: -14deg;
+        --tilt-y: 0deg;
+        --light-x: 32%;
+        --light-y: 24%;
+        --planet-spin: 0deg;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+        transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+        transition: transform 180ms ease-out;
+    }
+    
+    /* ---- CUBE (Games & Web Apps) ---- */
+    .portfolio-planet--cube .planet-cube {
+        --half: calc(var(--planet-size) * 0.42);
+        position: relative;
+        width: calc(var(--half) * 2);
+        height: calc(var(--half) * 2);
+        margin: auto;
+        transform-style: preserve-3d;
+        transform: rotateY(var(--planet-spin));
+    }
+    
+    .planet-cube__face {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+        backface-visibility: hidden;
+    }
+    
+    .planet-cube__face img,
+    .planet-cube__face .planet-fallback {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    
+    .planet-cube__face--top    { transform: rotateX(90deg) translateZ(var(--half)); box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.22); }
+    .planet-cube__face--bottom { transform: rotateX(-90deg) translateZ(var(--half)); filter: brightness(0.45); }
+    .planet-cube__face--front  { transform: translateZ(var(--half)); filter: brightness(0.92); }
+    .planet-cube__face--back   { transform: rotateY(180deg) translateZ(var(--half)); filter: brightness(0.65); }
+    .planet-cube__face--right  { transform: rotateY(90deg) translateZ(var(--half)); filter: brightness(0.78); }
+    .planet-cube__face--left   { transform: rotateY(-90deg) translateZ(var(--half)); filter: brightness(0.72); }
+    
+    /* ---- SPHERE / PLANET (All other categories) ---- */
+    .portfolio-planet--sphere .planet-sphere {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        overflow: hidden;
+        box-shadow:
+            inset -22px -18px 36px rgba(3, 6, 18, 0.85),
+            inset 10px 10px 24px rgba(255, 255, 255, 0.22),
+            0 0 28px rgba(120, 175, 255, 0.18);
+    }
+    
+    .planet-sphere__surface {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background-image: var(--planet-map, radial-gradient(circle at 35% 35%, #5b7cfa, #1b2448));
+        background-size: 220% 100%;
+        background-position: var(--planet-spin) 50%;
+        background-repeat: repeat-x;
+        filter: contrast(1.08) saturate(1.18);
+    }
+    
+    .planet-sphere__atmosphere {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        pointer-events: none;
+        background:
+            radial-gradient(circle at var(--light-x) var(--light-y), rgba(255, 255, 255, 0.34), transparent 46%),
+            radial-gradient(circle at 50% 50%, transparent 62%, rgba(125, 195, 255, 0.32) 92%, rgba(180, 230, 255, 0.55) 100%);
+    }
+    
+    .portfolio-planet__label {
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-align: center;
+        letter-spacing: 0.02em;
+        max-width: 16ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 `;
