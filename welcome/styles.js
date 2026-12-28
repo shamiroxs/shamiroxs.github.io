@@ -877,8 +877,8 @@ export const welcomeCss = `
     .planet-cube__face--right  { transform: rotateY(90deg) translateZ(var(--half)); filter: brightness(0.78); }
     .planet-cube__face--left   { transform: rotateY(-90deg) translateZ(var(--half)); filter: brightness(0.72); }
     
-    /* ---- SPHERE / PLANET (All other categories) ---- */
-   .portfolio-planet--sphere .planet-sphere {
+   /* ---- SPHERE / PLANET (All other categories) ---- */
+    .portfolio-planet--sphere .planet-sphere {
         position: relative;
         width: 100%;
         height: 100%;
@@ -897,18 +897,24 @@ export const welcomeCss = `
         height: 100%;
         border-radius: 50%;
         overflow: hidden;
+        display: grid;
+        place-items: center;
+        padding: 12%;
+        box-sizing: border-box;
     }
     
-    .planet-sphere__map {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 200%;
+    .planet-sphere__map,
+    .planet-sphere__surface img {
+        position: static;
+        width: 100%;
         height: 100%;
-        max-width: none;
-        object-fit: cover;
-        transform: translateX(calc(-50% * var(--map-progress, 0)));
-        filter: contrast(1.08) saturate(1.18);
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        border-radius: 50%;
+        transform: rotateY(calc(var(--map-progress, 0) * 24deg));
+        transition: transform 160ms ease-out;
+        filter: contrast(1.06) saturate(1.14);
     }
     
     .planet-sphere__atmosphere {
@@ -917,7 +923,7 @@ export const welcomeCss = `
         border-radius: 50%;
         pointer-events: none;
         background:
-            radial-gradient(circle at var(--light-x) var(--light-y), rgba(255, 255, 255, 0.34), transparent 46%),
+            radial-gradient(circle at var(--light-x, 32%) var(--light-y, 24%), rgba(255, 255, 255, 0.34), transparent 46%),
             radial-gradient(circle at 50% 50%, transparent 62%, rgba(125, 195, 255, 0.32) 92%, rgba(180, 230, 255, 0.55) 100%);
     }
     
