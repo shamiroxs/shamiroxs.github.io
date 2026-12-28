@@ -85,12 +85,22 @@ function buildCubeMesh(project, mediaUrl) {
 }
 
 function buildSphereMesh(project, mediaUrl) {
-    const textureStyle = mediaUrl ? `--planet-map: url("${mediaUrl}");` : '';
-    const fallback = mediaUrl ? '' : buildFallback(project.name);
+    const surfaceContent = mediaUrl
+        ? `<img
+            class="planet-sphere__map"
+            src="${mediaUrl}"
+            alt=""
+            draggable="false"
+            loading="eager"
+            onerror="this.replaceWith(Object.assign(document.createElement('div'), { className: 'planet-fallback', textContent: '✦' }))"
+        >`
+        : buildFallback(project.name);
 
     return `
-        <div class="planet-sphere" style="${textureStyle}">
-            <div class="planet-sphere__surface">${fallback}</div>
+        <div class="planet-sphere">
+            <div class="planet-sphere__surface">
+                ${surfaceContent}
+            </div>
             <div class="planet-sphere__atmosphere" aria-hidden="true"></div>
         </div>
     `;
