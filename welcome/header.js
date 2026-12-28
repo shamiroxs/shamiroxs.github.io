@@ -157,7 +157,7 @@ export function headerHtml(totalCreations, projects = []) {
                 <div class="portfolio-speed-group" role="group" aria-label="Rotation speed">
                     <button type="button" class="portfolio-speed-btn" data-speed="0.55">Calm</button>
                     <button type="button" class="portfolio-speed-btn" data-speed="1">Drift</button>
-                    <button type="button" class="portfolio-speed-btn is-active" data-speed="2.1">Brisk</button>
+                    <button type="button" class="portfolio-speed-btn is-active" data-speed="2.5">Brisk</button>
                     <button type="button" class="portfolio-speed-btn" data-speed="0">Pause</button>
                 </div>
 
