@@ -878,12 +878,13 @@ export const welcomeCss = `
     .planet-cube__face--left   { transform: rotateY(-90deg) translateZ(var(--half)); filter: brightness(0.72); }
     
     /* ---- SPHERE / PLANET (All other categories) ---- */
-    .portfolio-planet--sphere .planet-sphere {
+   .portfolio-planet--sphere .planet-sphere {
         position: relative;
         width: 100%;
         height: 100%;
         border-radius: 50%;
         overflow: hidden;
+        background: radial-gradient(circle at 35% 35%, #5b7cfa, #1b2448);
         box-shadow:
             inset -22px -18px 36px rgba(3, 6, 18, 0.85),
             inset 10px 10px 24px rgba(255, 255, 255, 0.22),
@@ -891,13 +892,22 @@ export const welcomeCss = `
     }
     
     .planet-sphere__surface {
+        position: relative;
         width: 100%;
         height: 100%;
         border-radius: 50%;
-        background-image: var(--planet-map, radial-gradient(circle at 35% 35%, #5b7cfa, #1b2448));
-        background-size: 220% 100%;
-        background-position: var(--planet-spin) 50%;
-        background-repeat: repeat-x;
+        overflow: hidden;
+    }
+    
+    .planet-sphere__map {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 200%;
+        height: 100%;
+        max-width: none;
+        object-fit: cover;
+        transform: translateX(calc(-50% * var(--map-progress, 0)));
         filter: contrast(1.08) saturate(1.18);
     }
     
