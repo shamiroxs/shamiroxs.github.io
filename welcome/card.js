@@ -17,7 +17,8 @@ function attachPlanetMotion(bodyEl, isCube) {
         lastT = now;
         const speed = hovering ? 34 : 11;
         spinDeg = (spinDeg + speed * dt) % 360;
-        bodyEl.style.setProperty('--planet-spin', `${spinDeg.toFixed(2)}deg`);
+        const mapOffsetPct = (spinDeg / 360) * 100;
+        bodyEl.style.setProperty('--map-x', `${mapOffsetPct.toFixed(2)}%`);
         rafId = requestAnimationFrame(tick);
     };
 
